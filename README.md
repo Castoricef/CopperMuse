@@ -46,16 +46,25 @@ silkforge-agent/
 └── tests/                  # 单元测试与端到端回归测试
 ```
 
-## 快速开始（开发中）
+## 快速开始
 
-```bash
-# 1. 复制环境变量模板并填入需要启用的模型 API Key
-cp .env.example .env
+```powershell
+# 1. 复制环境变量模板并填入需要启用的模型 API Key（Gemini / DeepSeek / OpenAI / Grok）
+Copy-Item .env.example .env
 
-# 2. 创建虚拟环境并安装开发依赖
-python -m venv .venv
-.venv\Scripts\activate
-pip install -e ".[dev]"
+# 2. 创建虚拟环境并安装开发包
+python -m venv .venv --system-site-packages
+.venv\Scripts\python.exe -m pip install --no-build-isolation --no-deps -e .
+
+# 3. 环境自检（检查四模型配置、节点路由与 lceda-pro CLI/MCP 连通状态）
+.venv\Scripts\silkforge.exe doctor
+
+# 4. 离线验证 `.eprj3` 工程创建与结构解析
+.venv\Scripts\silkforge.exe eprj3 init outputs\demo_card.eprj3 --name DemoCard
+.venv\Scripts\silkforge.exe eprj3 inspect outputs\demo_card.eprj3
+
+# 5. 运行单元测试（同时兼容 unittest 与 pytest）
+.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
 ## 验收与路线图
