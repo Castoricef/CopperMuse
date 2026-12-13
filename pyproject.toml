@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "silkforge-agent"
+version = "0.1.0"
+description = "Multimodal AI Agent for JLCPCB color silkscreen & ENIG functional art PCBs based on EasyEDA Pro CLI and .eprj3"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "openai>=1.60.0",
+    "google-genai>=1.0.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    "pillow>=11.0.0",
+    "numpy>=2.0.0",
+    "httpx>=0.28.0",
+    "rich>=13.9.0",
+    "typer>=0.15.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "ruff>=0.9.0",
+]
+vision = [
+    "opencv-python>=4.10.0",
+    "qrcode>=8.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
