@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from silkforge import __version__
+from silkforge.agent import SilkForgeAgent
 from silkforge.config import ProviderName, SilkForgeSettings
 from silkforge.eda import (
     EasyEDACliBridge,
@@ -304,6 +305,71 @@ def _cmd_build_qr_card(args: argparse.Namespace) -> int:
     return 0 if artifacts.dfm_passed else 2
 
 
+def _cmd_create(args: argparse.Namespace) -> int:
+    settings = SilkForgeSettings()
+    router = ModelRouter(settings)
+    agent = SilkForgeAgent(
+        router=router,
+        settings=settings,
+        planner_provider=args.planner_provider,
+        reasoning_provider=args.reasoning_provider,
+        critic_provider=args.critic_provider,
+    )
+    result = agent.run(
+        user_prompt=args.prompt,
+        front_image=Path(args.front),
+        back_image=Path(args.back) if args.back else None,
+        output_dir=Path(args.out),
+        project_name=args.name,
+        max_iterations=args.max_iterations,
+        enable_visual_critic=not args.no_visual_critic,
+        enable_cli_drc=bool(args.cli_drc),
+        dpi_override=args.dpi,
+    )
+    if args.json:
+        _print_json(result.model_dump())
+    else:
+        status = "CONVERGED (PASS)" if result.success else "INCOMPLETE"
+        print(f"SilkForge Agent [{status}] in {result.iterations_used}/{result.max_iterations} iteration(s)")
+        print(f"  Project Dir : {result.artifacts.project_dir}")
+        print(f"  Archetype   : {result.final_plan.archetype}")
+        print(f"  DFM / ERC   : DFM={'PASS' if result.artifacts.dfm_passed else 'FAIL'} | ERC={result.artifacts.erc_passed}")
+        print(f"  Trace File  : {result.trace_file}")
+        print(f"  LLM Usage   : {json.dumps(result.llm_usage_summary, ensure_ascii=False)}")
+    return 0 if result.success else 2
+
+
+def _cmd_eval(args: argparse.Namespace) -> int:
+    import importlib.util
+
+    repo_root = Path(__file__).resolve().parents[2]
+    bench_script = repo_root / "eval" / "benchmark.py"
+    if not bench_script.is_file():
+        raise FileNotFoundError(f"Benchmark script not found at {bench_script}")
+
+    spec = importlib.util.spec_from_file_location("silkforge_eval_benchmark", bench_script)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+
+    providers = [
+        p.strip() for p in args.providers.split(",") if p.strip() in ("gemini", "deepseek", "openai", "grok")
+    ]
+    report = mod.run_benchmark(
+        repo_root=repo_root,
+        output_dir=Path(args.out),
+        mode=args.mode,
+        providers=providers,
+        dpi=args.dpi,
+    )
+    if args.json:
+        _print_json(report.model_dump())
+    else:
+        print(mod.render_markdown_report(report))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="silkforge",
@@ -428,6 +494,36 @@ def build_parser() -> argparse.ArgumentParser:
     p_qr.add_argument("--no-gold-border", action="store_true")
     p_qr.add_argument("--json", action="store_true")
     p_qr.set_defaults(func=_cmd_build_qr_card)
+
+    p_create = subparsers.add_parser(
+        "create",
+        help="Run the full Multimodal Agent (Plan -> Synthesize -> Verify -> Self-Heal) workflow",
+    )
+    p_create.add_argument("--front", required=True, help="Reference front artwork path")
+    p_create.add_argument("--back", default=None, help="Optional back artwork path")
+    p_create.add_argument("--prompt", required=True, help="Natural language design requirements")
+    p_create.add_argument("--out", required=True, help="Output `.eprj3` project directory")
+    p_create.add_argument("--name", default=None, help="Optional project name override")
+    p_create.add_argument("--dpi", type=int, default=None, help="Optional render DPI override")
+    p_create.add_argument("--max-iterations", type=int, default=3, help="Max self-healing iterations (default: 3)")
+    p_create.add_argument("--planner-provider", choices=["gemini", "deepseek", "openai", "grok"], default=None)
+    p_create.add_argument("--reasoning-provider", choices=["gemini", "deepseek", "openai", "grok"], default=None)
+    p_create.add_argument("--critic-provider", choices=["gemini", "deepseek", "openai", "grok"], default=None)
+    p_create.add_argument("--no-visual-critic", action="store_true", help="Disable multimodal visual review step")
+    p_create.add_argument("--cli-drc", action="store_true", help="Run live `lceda-pro` DRC when desktop bridge is connected")
+    p_create.add_argument("--json", action="store_true", help="Output full AgentRunResult JSON")
+    p_create.set_defaults(func=_cmd_create)
+
+    p_eval = subparsers.add_parser(
+        "eval",
+        help="Run the 4-model benchmark suite (Gemini / DeepSeek / OpenAI / Grok)",
+    )
+    p_eval.add_argument("--mode", choices=["live", "dry-run"], default="dry-run")
+    p_eval.add_argument("--providers", default="gemini,deepseek,openai,grok")
+    p_eval.add_argument("--dpi", type=int, default=200)
+    p_eval.add_argument("--out", default="eval/results")
+    p_eval.add_argument("--json", action="store_true")
+    p_eval.set_defaults(func=_cmd_eval)
 
     return parser
 

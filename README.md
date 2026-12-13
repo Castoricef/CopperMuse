@@ -68,10 +68,22 @@ python -m venv .venv --system-site-packages
 .venv\Scripts\python.exe examples\02_nfc_glow_badge\run_example.py
 .venv\Scripts\python.exe examples\03_shaped_qr_card\run_example.py
 
-# 6. 运行单元测试（同时兼容 unittest 与 pytest）
+# 6. 运行多模态 AI Agent 双闭环创作（规划 -> 分层合成 -> DFM/ERC/CLI 校验 + 视觉自检 -> 自主修复）
+.venv\Scripts\silkforge.exe create `
+  --front examples\02_nfc_glow_badge\assets\badge_front.png `
+  --back examples\02_nfc_glow_badge\assets\badge_back.png `
+  --prompt "制作 85.6x54mm NFC 13.56MHz 感应发光徽章，白油沉金彩印并强制开启电磁净空区" `
+  --out outputs\agent_nfc_badge.eprj3
+
+# 7. 运行四模型横向评测（支持 --mode dry-run 离线全协议验证 或 --mode live 真机评测）
+.venv\Scripts\python.exe eval\benchmark.py --mode dry-run
+
+# 8. 运行完整单元测试（同时兼容 unittest 与 pytest）
 .venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-## 验收与路线图
+## 文档、验收与评测
 
-详见 [docs/ACCEPTANCE_CRITERIA.md](docs/ACCEPTANCE_CRITERIA.md)。
+- 系统架构设计：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- 目标验收清单：[docs/ACCEPTANCE_CRITERIA.md](docs/ACCEPTANCE_CRITERIA.md)
+- 四模型横向评测说明：[eval/README.md](eval/README.md)

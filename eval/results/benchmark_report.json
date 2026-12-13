@@ -1,0 +1,271 @@
+{
+  "mode": "dry-run",
+  "generated_at": "2026-12-14 00:43:43",
+  "dpi": 160,
+  "summaries": [
+    {
+      "provider": "gemini",
+      "model": "gemini-2.5-pro",
+      "mode": "dry-run",
+      "cases_total": 4,
+      "cases_passed": 4,
+      "pass_rate_pct": 100.0,
+      "fault_heal_passed": true,
+      "avg_iterations": 1.25,
+      "avg_latency_ms": 2422.3,
+      "total_tokens": 4680,
+      "outcomes": [
+        {
+          "case_id": "01_art_gold_card",
+          "provider": "gemini",
+          "model": "gemini-2.5-pro",
+          "success": true,
+          "dfm_passed": true,
+          "erc_passed": null,
+          "iterations_used": 1,
+          "self_healed": false,
+          "elapsed_ms": 2743.9,
+          "total_tokens": 1170,
+          "error": null
+        },
+        {
+          "case_id": "02_nfc_glow_badge",
+          "provider": "gemini",
+          "model": "gemini-2.5-pro",
+          "success": true,
+          "dfm_passed": true,
+          "erc_passed": true,
+          "iterations_used": 1,
+          "self_healed": false,
+          "elapsed_ms": 2035.2,
+          "total_tokens": 1170,
+          "error": null
+        },
+        {
+          "case_id": "03_shaped_qr_card",
+          "provider": "gemini",
+          "model": "gemini-2.5-pro",
+          "success": true,
+          "dfm_passed": true,
+          "erc_passed": null,
+          "iterations_used": 1,
+          "self_healed": false,
+          "elapsed_ms": 2889.2,
+          "total_tokens": 1170,
+          "error": null
+        },
+        {
+          "case_id": "04_fault_injection_heal",
+          "provider": "gemini",
+          "model": "gemini-2.5-pro",
+          "success": true,
+          "dfm_passed": true,
+          "erc_passed": true,
+          "iterations_used": 2,
+          "self_healed": true,
+          "elapsed_ms": 2020.9,
+          "total_tokens": 1170,
+          "error": null
+        }
+      ]
+    },
+    {
+      "provider": "deepseek",
+      "model": "deepseek-chat",
+      "mode": "dry-run",
+      "cases_total": 4,
+      "cases_passed": 4,
+      "pass_rate_pct": 100.0,
+      "fault_heal_passed": true,
+      "avg_iterations": 1.25,
+      "avg_latency_ms": 1504.3,
+      "total_tokens": 4000,
+      "outcomes": [
+        {
+          "case_id": "01_art_gold_card",
+          "provider": "deepseek",
+          "model": "deepseek-chat",
+          "success": true,
+          "dfm_passed": true,
+          "erc_passed": null,
+          "iterations_used": 1,
+          "self_healed": false,
+          "elapsed_ms": 1392.6,
+          "total_tokens": 1000,
+          "error": null
+        },
+        {
+          "case_id": "02_nfc_glow_badge",
+          "provider": "deepseek",
+          "model": "deepseek-chat",
+          "success": true,
+          "dfm_passed": true,
+          "erc_passed": true,
+          "iterations_used": 1,
+          "self_healed": false,
+          "elapsed_ms": 952.2,
+          "total_tokens": 1000,
+          "error": null
+        },
+        {
+          "case_id": "03_shaped_qr_card",
+          "provider": "deepseek",
+          "model": "deepseek-chat",
+          "success": true,
+          "dfm_passed": true,
+          "erc_passed": null,
+          "iterations_used": 1,
+          "self_healed": false,
+          "elapsed_ms": 1921.7,
+          "total_tokens": 1000,
+          "error": null
+        },
+        {
+          "case_id": "04_fault_injection_heal",
+          "provider": "deepseek",
+          "model": "deepseek-chat",
+          "success": true,
+          "dfm_passed": true,
+          "erc_passed": true,
+          "iterations_used": 2,
+          "self_healed": true,
+          "elapsed_ms": 1750.9,
+          "total_tokens": 1000,
+          "error": null
+        }
+      ]
+    },
+    {
+      "provider": "openai",
+      "model": "gpt-4o",
+      "mode": "dry-run",
+      "cases_total": 4,
+      "cases_passed": 4,
+      "pass_rate_pct": 100.0,
+      "fault_heal_passed": true,
+      "avg_iterations": 1.25,
+      "avg_latency_ms": 2055.5,
+      "total_tokens": 4520,
+      "outcomes": [
+        {
+          "case_id": "01_art_gold_card",
+          "provider": "openai",
+          "model": "gpt-4o",
+          "success": true,
+          "dfm_passed": true,
+          "erc_passed": null,
+          "iterations_used": 1,
+          "self_healed": false,
+          "elapsed_ms": 2168.4,
+          "total_tokens": 1130,
+          "error": null
+        },
+        {
+          "case_id": "02_nfc_glow_badge",
+          "provider": "openai",
+          "model": "gpt-4o",
+          "success": true,
+          "dfm_passed": true,
+          "erc_passed": true,
+          "iterations_used": 1,
+          "self_healed": false,
+          "elapsed_ms": 1684.5,
+          "total_tokens": 1130,
+          "error": null
+        },
+        {
+          "case_id": "03_shaped_qr_card",
+          "provider": "openai",
+          "model": "gpt-4o",
+          "success": true,
+          "dfm_passed": true,
+          "erc_passed": null,
+          "iterations_used": 1,
+          "self_healed": false,
+          "elapsed_ms": 2483.8,
+          "total_tokens": 1130,
+          "error": null
+        },
+        {
+          "case_id": "04_fault_injection_heal",
+          "provider": "openai",
+          "model": "gpt-4o",
+          "success": true,
+          "dfm_passed": true,
+          "erc_passed": true,
+          "iterations_used": 2,
+          "self_healed": true,
+          "elapsed_ms": 1885.4,
+          "total_tokens": 1130,
+          "error": null
+        }
+      ]
+    },
+    {
+      "provider": "grok",
+      "model": "grok-2-vision-latest",
+      "mode": "dry-run",
+      "cases_total": 4,
+      "cases_passed": 4,
+      "pass_rate_pct": 100.0,
+      "fault_heal_passed": true,
+      "avg_iterations": 1.25,
+      "avg_latency_ms": 2079.3,
+      "total_tokens": 4720,
+      "outcomes": [
+        {
+          "case_id": "01_art_gold_card",
+          "provider": "grok",
+          "model": "grok-2-vision-latest",
+          "success": true,
+          "dfm_passed": true,
+          "erc_passed": null,
+          "iterations_used": 1,
+          "self_healed": false,
+          "elapsed_ms": 2130.3,
+          "total_tokens": 1180,
+          "error": null
+        },
+        {
+          "case_id": "02_nfc_glow_badge",
+          "provider": "grok",
+          "model": "grok-2-vision-latest",
+          "success": true,
+          "dfm_passed": true,
+          "erc_passed": true,
+          "iterations_used": 1,
+          "self_healed": false,
+          "elapsed_ms": 1702.9,
+          "total_tokens": 1180,
+          "error": null
+        },
+        {
+          "case_id": "03_shaped_qr_card",
+          "provider": "grok",
+          "model": "grok-2-vision-latest",
+          "success": true,
+          "dfm_passed": true,
+          "erc_passed": null,
+          "iterations_used": 1,
+          "self_healed": false,
+          "elapsed_ms": 2544.1,
+          "total_tokens": 1180,
+          "error": null
+        },
+        {
+          "case_id": "04_fault_injection_heal",
+          "provider": "grok",
+          "model": "grok-2-vision-latest",
+          "success": true,
+          "dfm_passed": true,
+          "erc_passed": true,
+          "iterations_used": 2,
+          "self_healed": true,
+          "elapsed_ms": 1939.8,
+          "total_tokens": 1180,
+          "error": null
+        }
+      ]
+    }
+  ]
+}
