@@ -1,4 +1,4 @@
-"""EasyEDA Pro CLI / MCP bridge and `.eprj3` project parser & writer."""
+"""EasyEDA Pro CLI / MCP bridge, `.eprj3` project parser/writer, and PCB art builder."""
 
 from silkforge.eda.cli_bridge import (
     CommandResult,
@@ -19,8 +19,14 @@ from silkforge.eda.eprj3 import (
     mil_to_mm,
     mm_to_mil,
 )
+from silkforge.eda.pcb_builder import (
+    LAYER_IDS,
+    BuildProjectArtifacts,
+    build_art_eprj3_project,
+)
 
 __all__ = [
+    "BuildProjectArtifacts",
     "CommandResult",
     "DoctorResult",
     "DocumentSummary",
@@ -28,11 +34,13 @@ __all__ = [
     "Eprj3Project",
     "Eprj3Summary",
     "InvokeResult",
+    "LAYER_IDS",
     "LogDocument",
     "LogRecord",
     "MM_PER_MIL",
     "STANDARD_2L_LAYERS",
     "SessionInfo",
+    "build_art_eprj3_project",
     "generate_record_id",
     "mil_to_mm",
     "mm_to_mil",

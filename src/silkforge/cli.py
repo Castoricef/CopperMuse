@@ -10,8 +10,9 @@ from typing import Any, Sequence
 
 from silkforge import __version__
 from silkforge.config import ProviderName, SilkForgeSettings
-from silkforge.eda import EasyEDACliBridge, Eprj3Project
+from silkforge.eda import EasyEDACliBridge, Eprj3Project, build_art_eprj3_project
 from silkforge.llm import LLMMessage, ModelRouter
+from silkforge.vision import LayerSeparationConfig, separate_card_layers
 
 
 def _print_json(data: Any) -> None:
@@ -136,6 +137,50 @@ def _cmd_eprj3_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_build_card(args: argparse.Namespace) -> int:
+    cfg = LayerSeparationConfig(
+        board_width_mm=args.width,
+        board_height_mm=args.height,
+        dpi=args.dpi,
+        outline_mode=args.outline,
+        corner_radius_mm=args.corner_radius,
+        soldermask_color=args.soldermask,
+        surface_finish=args.finish,
+        color_silkscreen=not args.no_color_silk,
+        gold_strategy=args.gold_strategy,
+        gold_threshold=args.gold_threshold,
+        gold_max_coverage=args.gold_max_coverage,
+        add_gold_border=not args.no_gold_border,
+    )
+    separated = separate_card_layers(
+        Path(args.front),
+        back_image=Path(args.back) if args.back else None,
+        config=cfg,
+    )
+    artifacts = build_art_eprj3_project(
+        separated,
+        output_dir=Path(args.out),
+        project_name=args.name,
+        layers=args.layers,
+    )
+    payload = {
+        "artifacts": artifacts.model_dump(),
+        "dfm_report": separated.dfm_report.model_dump(),
+    }
+    if args.json:
+        _print_json(payload)
+    else:
+        verdict = "PASS" if artifacts.dfm_passed else f"FAIL ({artifacts.error_count} errors)"
+        print(f"Built SilkForge `.eprj3` project '{args.name}' -> {artifacts.project_dir}")
+        print(f"  DFM Preflight : {verdict} (warnings={artifacts.warning_count})")
+        print(f"  PCB Primitives: {artifacts.pcb_record_counts}")
+        print(f"  Top Preview   : {artifacts.top_assets.get('preview')}")
+        print(f"  Top Sheet     : {artifacts.top_assets.get('inspection_sheet')}")
+        if artifacts.bottom_assets:
+            print(f"  Back Preview  : {artifacts.bottom_assets.get('preview')}")
+    return 0 if artifacts.dfm_passed else 2
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="silkforge",
@@ -174,6 +219,40 @@ def build_parser() -> argparse.ArgumentParser:
     p_inspect.add_argument("dir", help="Path to the `.eprj3` project directory")
     p_inspect.add_argument("--json", action="store_true", help="Output structured JSON")
     p_inspect.set_defaults(func=_cmd_eprj3_inspect)
+
+    p_card = subparsers.add_parser(
+        "build-card",
+        help="Separate artwork into color-silkscreen + 24K ENIG layers and build an `.eprj3` project",
+    )
+    p_card.add_argument("--front", required=True, help="Path to front reference artwork image")
+    p_card.add_argument("--back", default=None, help="Optional path to back artwork image")
+    p_card.add_argument("--out", required=True, help="Output `.eprj3` project directory")
+    p_card.add_argument("--name", required=True, help="Project name")
+    p_card.add_argument("--width", type=float, default=85.6, help="Board width in mm (default: 85.6)")
+    p_card.add_argument("--height", type=float, default=54.0, help="Board height in mm (default: 54.0)")
+    p_card.add_argument("--dpi", type=int, default=300, help="Layer render DPI (default: 300)")
+    p_card.add_argument("--layers", type=int, default=2, help="Copper layer count (default: 2)")
+    p_card.add_argument(
+        "--outline",
+        choices=["rounded_rect", "shaped_alpha"],
+        default="rounded_rect",
+        help="Board outline mode (default: rounded_rect)",
+    )
+    p_card.add_argument("--corner-radius", type=float, default=3.0, help="Corner radius mm (default: 3.0)")
+    p_card.add_argument("--soldermask", default="white", help="Soldermask color (default: white)")
+    p_card.add_argument("--finish", default="ENIG", help="Surface finish (default: ENIG)")
+    p_card.add_argument(
+        "--gold-strategy",
+        choices=["luminance_warmth", "edge_accent", "luminance_high", "none"],
+        default="luminance_warmth",
+        help="ENIG gold extraction strategy",
+    )
+    p_card.add_argument("--gold-threshold", type=float, default=0.62, help="ENIG extraction threshold (0.05-0.99)")
+    p_card.add_argument("--gold-max-coverage", type=float, default=0.35, help="Max ENIG area ratio cap")
+    p_card.add_argument("--no-gold-border", action="store_true", help="Disable decorative ENIG perimeter frame")
+    p_card.add_argument("--no-color-silk", action="store_true", help="Disable color silkscreen layer")
+    p_card.add_argument("--json", action="store_true", help="Output structured JSON")
+    p_card.set_defaults(func=_cmd_build_card)
 
     return parser
 
