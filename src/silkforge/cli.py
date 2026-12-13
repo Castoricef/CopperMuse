@@ -10,8 +10,14 @@ from typing import Any, Sequence
 
 from silkforge import __version__
 from silkforge.config import ProviderName, SilkForgeSettings
-from silkforge.eda import EasyEDACliBridge, Eprj3Project, build_art_eprj3_project
+from silkforge.eda import (
+    EasyEDACliBridge,
+    Eprj3Project,
+    apply_enig_qr_to_card,
+    build_art_eprj3_project,
+)
 from silkforge.llm import LLMMessage, ModelRouter
+from silkforge.templates import ENIGQRConfig, NFCGlowConfig, synthesize_nfc_glow_circuit
 from silkforge.vision import LayerSeparationConfig, separate_card_layers
 
 
@@ -181,6 +187,123 @@ def _cmd_build_card(args: argparse.Namespace) -> int:
     return 0 if artifacts.dfm_passed else 2
 
 
+def _cmd_build_nfc(args: argparse.Namespace) -> int:
+    nfc_cfg = NFCGlowConfig(
+        board_width_mm=args.width,
+        board_height_mm=args.height,
+        coil_center_x_mm=args.coil_x if args.coil_x is not None else args.width / 2.0,
+        coil_center_y_mm=args.coil_y if args.coil_y is not None else args.height * 0.42,
+        coil_width_mm=args.coil_width,
+        coil_height_mm=args.coil_height,
+        coil_turns=args.coil_turns,
+        keepout_margin_mm=args.keepout_margin,
+        led_color=args.led_color,
+    )
+    circuit = synthesize_nfc_glow_circuit(nfc_cfg)
+
+    top_cfg = LayerSeparationConfig(
+        board_width_mm=args.width,
+        board_height_mm=args.height,
+        dpi=args.dpi,
+        outline_mode="rounded_rect",
+        corner_radius_mm=args.corner_radius,
+        soldermask_color="white",
+        surface_finish="ENIG",
+        color_silkscreen=True,
+        gold_strategy=args.gold_strategy,
+        gold_threshold=args.gold_threshold,
+        add_gold_border=not args.no_gold_border,
+    )
+    back_cfg = top_cfg.model_copy(update={"gold_strategy": "none", "add_gold_border": False})
+
+    separated = separate_card_layers(
+        Path(args.front),
+        back_image=Path(args.back) if args.back else None,
+        config=top_cfg,
+        back_config=back_cfg,
+        keepouts=[circuit.keepout_zone],
+    )
+    artifacts = build_art_eprj3_project(
+        separated,
+        output_dir=Path(args.out),
+        project_name=args.name,
+        layers=2,
+        nfc_circuit=circuit,
+    )
+    payload = {
+        "artifacts": artifacts.model_dump(),
+        "dfm_report": separated.dfm_report.model_dump(),
+        "erc_report": circuit.erc_report.model_dump(),
+    }
+    if args.json:
+        _print_json(payload)
+    else:
+        print(f"Built NFC Glow Badge `.eprj3` '{args.name}' -> {artifacts.project_dir}")
+        print(f"  DFM Preflight : {'PASS' if artifacts.dfm_passed else 'FAIL'} (errors={artifacts.error_count})")
+        print(
+            f"  ERC & RF Coil : {'PASS' if artifacts.erc_passed else 'FAIL'} "
+            f"(L={circuit.coil_physics.inductance_uh}uH, f0={circuit.coil_physics.estimated_resonant_mhz}MHz)"
+        )
+        print(f"  Keepout Cu %  : {separated.top.dfm_report.metrics.get('keepout_copper_pct')}")
+        print(f"  BOM / CPL     : {artifacts.bom_file} | {artifacts.cpl_file}")
+    return 0 if (artifacts.dfm_passed and artifacts.erc_passed) else 2
+
+
+def _cmd_build_qr_card(args: argparse.Namespace) -> int:
+    cfg = LayerSeparationConfig(
+        board_width_mm=args.width,
+        board_height_mm=args.height,
+        dpi=args.dpi,
+        outline_mode=args.outline,
+        corner_radius_mm=args.corner_radius,
+        soldermask_color="white",
+        surface_finish="ENIG",
+        color_silkscreen=True,
+        gold_strategy=args.gold_strategy,
+        gold_threshold=args.gold_threshold,
+        add_gold_border=not args.no_gold_border,
+    )
+    separated = separate_card_layers(
+        Path(args.front),
+        back_image=Path(args.back) if args.back else None,
+        config=cfg,
+    )
+    qr_cfg = ENIGQRConfig(
+        payload=args.url,
+        ecc=args.ecc,
+        center_x_mm=args.qr_x if args.qr_x is not None else args.width / 2.0,
+        center_y_mm=args.qr_y if args.qr_y is not None else args.height * 0.48,
+        module_size_mm=args.module_mm,
+        quiet_zone_modules=args.quiet_modules,
+        polarity=args.polarity,
+    )
+    target_side = args.qr_side if (args.back or args.qr_side == "top") else "top"
+    updated, qr_placement = apply_enig_qr_to_card(separated, qr_cfg, target_side=target_side)
+    artifacts = build_art_eprj3_project(
+        updated,
+        output_dir=Path(args.out),
+        project_name=args.name,
+        layers=2,
+        qr_placement=qr_placement,
+    )
+    payload = {
+        "artifacts": artifacts.model_dump(),
+        "qr_placement": qr_placement.model_dump(exclude={"module_shapes"}),
+        "dfm_report": updated.dfm_report.model_dump(),
+    }
+    if args.json:
+        _print_json(payload)
+    else:
+        print(f"Built Shaped ENIG QR Card `.eprj3` '{args.name}' -> {artifacts.project_dir}")
+        print(f"  DFM Preflight : {'PASS' if artifacts.dfm_passed else 'FAIL'} (errors={artifacts.error_count})")
+        print(
+            f"  ENIG QR Code  : v{qr_placement.version} ECC={qr_placement.ecc}, "
+            f"module={qr_placement.module_size_mm}mm, total={qr_placement.total_with_quiet_zone_mm}mm"
+        )
+        print(f"  Outline Segs  : {len(updated.outline_mm)}")
+    return 0 if artifacts.dfm_passed else 2
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="silkforge",
@@ -253,6 +376,58 @@ def build_parser() -> argparse.ArgumentParser:
     p_card.add_argument("--no-color-silk", action="store_true", help="Disable color silkscreen layer")
     p_card.add_argument("--json", action="store_true", help="Output structured JSON")
     p_card.set_defaults(func=_cmd_build_card)
+
+    p_nfc = subparsers.add_parser(
+        "build-nfc",
+        help="Build a functional 13.56 MHz NFC inductive glow badge `.eprj3` with enforced keepout",
+    )
+    p_nfc.add_argument("--front", required=True, help="Front artwork image path")
+    p_nfc.add_argument("--back", default=None, help="Optional back artwork image path")
+    p_nfc.add_argument("--out", required=True, help="Output `.eprj3` directory")
+    p_nfc.add_argument("--name", required=True, help="Project name")
+    p_nfc.add_argument("--width", type=float, default=85.6)
+    p_nfc.add_argument("--height", type=float, default=54.0)
+    p_nfc.add_argument("--dpi", type=int, default=300)
+    p_nfc.add_argument("--corner-radius", type=float, default=3.0)
+    p_nfc.add_argument("--coil-x", type=float, default=None)
+    p_nfc.add_argument("--coil-y", type=float, default=None)
+    p_nfc.add_argument("--coil-width", type=float, default=42.0)
+    p_nfc.add_argument("--coil-height", type=float, default=28.0)
+    p_nfc.add_argument("--coil-turns", type=int, default=6)
+    p_nfc.add_argument("--keepout-margin", type=float, default=1.5)
+    p_nfc.add_argument("--led-color", default="Emerald Green")
+    p_nfc.add_argument("--gold-strategy", choices=["luminance_warmth", "edge_accent", "luminance_high", "none"], default="luminance_warmth")
+    p_nfc.add_argument("--gold-threshold", type=float, default=0.62)
+    p_nfc.add_argument("--no-gold-border", action="store_true")
+    p_nfc.add_argument("--json", action="store_true")
+    p_nfc.set_defaults(func=_cmd_build_nfc)
+
+    p_qr = subparsers.add_parser(
+        "build-qr-card",
+        help="Build a shaped-outline 24K ENIG QR maker card `.eprj3` project",
+    )
+    p_qr.add_argument("--front", required=True, help="Front artwork image (RGBA alpha for shaped outline)")
+    p_qr.add_argument("--back", default=None, help="Optional back artwork image")
+    p_qr.add_argument("--url", required=True, help="Payload text / URL to encode into the 24K ENIG QR")
+    p_qr.add_argument("--out", required=True, help="Output `.eprj3` directory")
+    p_qr.add_argument("--name", required=True, help="Project name")
+    p_qr.add_argument("--width", type=float, default=72.0)
+    p_qr.add_argument("--height", type=float, default=72.0)
+    p_qr.add_argument("--dpi", type=int, default=300)
+    p_qr.add_argument("--outline", choices=["shaped_alpha", "rounded_rect"], default="shaped_alpha")
+    p_qr.add_argument("--corner-radius", type=float, default=3.0)
+    p_qr.add_argument("--ecc", choices=["L", "M", "Q", "H"], default="M")
+    p_qr.add_argument("--module-mm", type=float, default=0.62)
+    p_qr.add_argument("--quiet-modules", type=int, default=4)
+    p_qr.add_argument("--qr-x", type=float, default=None)
+    p_qr.add_argument("--qr-y", type=float, default=None)
+    p_qr.add_argument("--qr-side", choices=["top", "bottom"], default="bottom")
+    p_qr.add_argument("--polarity", choices=["enig_on_white", "enig_on_dark"], default="enig_on_white")
+    p_qr.add_argument("--gold-strategy", choices=["luminance_warmth", "edge_accent", "luminance_high", "none"], default="luminance_warmth")
+    p_qr.add_argument("--gold-threshold", type=float, default=0.62)
+    p_qr.add_argument("--no-gold-border", action="store_true")
+    p_qr.add_argument("--json", action="store_true")
+    p_qr.set_defaults(func=_cmd_build_qr_card)
 
     return parser
 

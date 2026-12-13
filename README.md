@@ -63,8 +63,10 @@ python -m venv .venv --system-site-packages
 .venv\Scripts\silkforge.exe eprj3 init outputs\demo_card.eprj3 --name DemoCard
 .venv\Scripts\silkforge.exe eprj3 inspect outputs\demo_card.eprj3
 
-# 5. 一键复现案例 1（纯艺术双面沉金彩印收藏卡，输出 .eprj3 + DFM 报告 + 2D 预览）
+# 5. 一键复现全部 3 个标准测试案例（输出 .eprj3 + DFM/ERC 报告 + BOM/CPL + 2D 质检图）
 .venv\Scripts\python.exe examples\01_art_gold_card\run_example.py
+.venv\Scripts\python.exe examples\02_nfc_glow_badge\run_example.py
+.venv\Scripts\python.exe examples\03_shaped_qr_card\run_example.py
 
 # 6. 运行单元测试（同时兼容 unittest 与 pytest）
 .venv\Scripts\python.exe -m unittest discover -s tests -v

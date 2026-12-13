@@ -6,12 +6,21 @@ import json
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 from pydantic import BaseModel, Field
 
 from silkforge.eda.eprj3 import Eprj3Project, LogDocument, mm_to_mil
+from silkforge.templates.enig_qr import (
+    ENIGQRConfig,
+    ENIGQRPlacement,
+    generate_enig_qr_placement,
+    stamp_enig_qr_onto_layers,
+)
+from silkforge.templates.nfc_glow import NFCGlowCircuit, inject_nfc_circuit_into_eprj3
+from silkforge.vision.dfm import JLCPCBProcessRules, KeepoutZone, SideLayerMasks, check_side_dfm, merge_dfm_reports
 from silkforge.vision.preview import save_preview_bundle
 from silkforge.vision.separator import SeparatedCardResult, SeparatedSide
-from silkforge.vision.vectorizer import Point2D, PolygonWithHoles
+from silkforge.vision.vectorizer import Point2D, PolygonWithHoles, mask_to_shapes_mm
 
 LAYER_IDS: dict[str, int] = {
     "TopLayer": 1,
@@ -35,9 +44,108 @@ class BuildProjectArtifacts(BaseModel):
     dfm_passed: bool
     error_count: int
     warning_count: int
+    erc_report_file: str | None = None
+    erc_passed: bool | None = None
+    bom_file: str | None = None
+    cpl_file: str | None = None
     top_assets: dict[str, str] = Field(default_factory=dict)
     bottom_assets: dict[str, str] = Field(default_factory=dict)
     pcb_record_counts: dict[str, int] = Field(default_factory=dict)
+
+
+def apply_enig_qr_to_card(
+    separated: SeparatedCardResult,
+    qr_config: ENIGQRConfig,
+    *,
+    target_side: str = "bottom",
+    rules: JLCPCBProcessRules | None = None,
+) -> tuple[SeparatedCardResult, ENIGQRPlacement]:
+    """Stamp a crisp 24K ENIG QR code onto the top or bottom side and re-run DFM checks."""
+    placement, qr_mat = generate_enig_qr_placement(qr_config)
+    side_obj = separated.bottom if (target_side == "bottom" and separated.bottom is not None) else separated.top
+
+    new_enig, new_copper, new_silk, _ = stamp_enig_qr_onto_layers(
+        placement=placement,
+        qr_matrix=qr_mat,
+        board_width_mm=side_obj.config.board_width_mm,
+        board_height_mm=side_obj.config.board_height_mm,
+        enig_mask=side_obj.enig_mask,
+        copper_mask=side_obj.copper_mask,
+        color_silk_rgba=side_obj.color_silk_rgba,
+    )
+
+    # Vectorize non-QR decorative ENIG outside the quiet zone, then append exact crisp QR bars
+    h_px, w_px = new_enig.shape
+    sx = w_px / max(side_obj.config.board_width_mm, 1e-6)
+    sy = h_px / max(side_obj.config.board_height_mm, 1e-6)
+    qx0 = max(0, int(round(placement.quiet_origin_x_mm * sx)))
+    qy0 = max(0, int(round(placement.quiet_origin_y_mm * sy)))
+    qx1 = min(w_px, int(round((placement.quiet_origin_x_mm + placement.total_with_quiet_zone_mm) * sx)))
+    qy1 = min(h_px, int(round((placement.quiet_origin_y_mm + placement.total_with_quiet_zone_mm) * sy)))
+
+    deco_only_enig = new_enig.copy()
+    deco_only_enig[qy0:qy1, qx0:qx1] = False
+    deco_shapes = mask_to_shapes_mm(
+        deco_only_enig,
+        board_width_mm=side_obj.config.board_width_mm,
+        board_height_mm=side_obj.config.board_height_mm,
+        simplify_mm=side_obj.config.polygon_simplify_mm,
+        min_area_mm2=side_obj.config.min_island_area_mm2,
+        max_shapes=side_obj.config.max_enig_shapes,
+    )
+    combined_shapes = [*deco_shapes, *placement.module_shapes]
+
+    silk_alpha_bool = np.asarray(new_silk, dtype=np.uint8)[..., 3] > 20
+    dfm_meta = SideLayerMasks(
+        side=side_obj.side,
+        board_width_mm=side_obj.config.board_width_mm,
+        board_height_mm=side_obj.config.board_height_mm,
+        dpi=float(side_obj.config.dpi),
+        soldermask_color=side_obj.config.soldermask_color,
+        surface_finish=side_obj.config.surface_finish,
+        color_silkscreen=side_obj.config.color_silkscreen,
+    )
+    updated_dfm = check_side_dfm(
+        meta=dfm_meta,
+        board_mask=side_obj.board_mask,
+        enig_mask=new_enig,
+        copper_mask=new_copper,
+        silk_alpha_mask=silk_alpha_bool if side_obj.config.color_silkscreen else None,
+        rules=rules,
+        keepouts=separated.keepouts,
+    )
+
+    updated_side = SeparatedSide(
+        side=side_obj.side,
+        config=side_obj.config,
+        board_mask=side_obj.board_mask,
+        enig_mask=new_enig,
+        copper_mask=new_copper,
+        color_silk_rgba=new_silk,
+        enig_shapes=combined_shapes,
+        dfm_report=updated_dfm,
+    )
+
+    if side_obj.side == "top":
+        new_top = updated_side
+        new_bottom = separated.bottom
+    else:
+        new_top = separated.top
+        new_bottom = updated_side
+
+    reports = [new_top.dfm_report]
+    if new_bottom is not None:
+        reports.append(new_bottom.dfm_report)
+
+    updated_card = SeparatedCardResult(
+        config=separated.config,
+        outline_mm=separated.outline_mm,
+        top=new_top,
+        bottom=new_bottom,
+        dfm_report=merge_dfm_reports(reports),
+        keepouts=separated.keepouts,
+    )
+    return updated_card, placement
 
 
 def _polygon_mm_to_mil(points: list[Point2D]) -> list[list[float]]:
@@ -162,8 +270,10 @@ def build_art_eprj3_project(
     output_dir: str | Path,
     project_name: str,
     layers: int = 2,
+    nfc_circuit: NFCGlowCircuit | None = None,
+    qr_placement: ENIGQRPlacement | None = None,
 ) -> BuildProjectArtifacts:
-    """Create a complete `.eprj3` project folder populated with separated art & ENIG layers."""
+    """Create a complete `.eprj3` project folder populated with art, ENIG, NFC, or QR layers."""
     cfg = separated.config
     project_dir = Path(output_dir)
 
@@ -179,7 +289,12 @@ def build_art_eprj3_project(
     )
 
     assets_dir = project_dir / "assets"
-    top_bundle = save_preview_bundle(separated.top, assets_dir, keepouts=separated.keepouts)
+    top_bundle = save_preview_bundle(
+        separated.top,
+        assets_dir,
+        keepouts=separated.keepouts,
+        circuit=nfc_circuit,
+    )
 
     pcb = project.get_pcb("PCB1")
     _replace_board_outline(pcb, separated.outline_mm)
@@ -195,12 +310,40 @@ def build_art_eprj3_project(
             separated.bottom,
             assets_dir,
             keepouts=separated.keepouts,
+            circuit=nfc_circuit,
         )
         _write_side_primitives(
             pcb,
             separated.bottom,
             silk_rel_path=bottom_bundle["color_silk"].relative_to(project_dir).as_posix(),
         )
+
+    erc_report_file: str | None = None
+    erc_passed: bool | None = None
+    bom_file: str | None = None
+    cpl_file: str | None = None
+    if nfc_circuit is not None:
+        exported = inject_nfc_circuit_into_eprj3(project, nfc_circuit, export_bom_cpl=True)
+        bom_file = exported.get("bom")
+        cpl_file = exported.get("cpl")
+        erc_path = project_dir / "erc_report.json"
+        erc_path.write_text(
+            json.dumps(nfc_circuit.erc_report.model_dump(), indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        erc_report_file = str(erc_path)
+        erc_passed = nfc_circuit.erc_report.passed
+
+    if qr_placement is not None:
+        project.project_json["enigQr"] = {
+            "payload": qr_placement.payload,
+            "version": qr_placement.version,
+            "ecc": qr_placement.ecc,
+            "moduleSizeMm": qr_placement.module_size_mm,
+            "qrCodeMm": qr_placement.qr_code_mm,
+            "totalWithQuietZoneMm": qr_placement.total_with_quiet_zone_mm,
+            "scannableDfmOk": qr_placement.scannable_dfm_ok,
+        }
 
     # Persist DFM report alongside project manifest for auditability & Agent self-healing
     dfm_path = project_dir / "dfm_report.json"
@@ -228,6 +371,10 @@ def build_art_eprj3_project(
         dfm_passed=separated.dfm_report.passed,
         error_count=separated.dfm_report.error_count,
         warning_count=separated.dfm_report.warning_count,
+        erc_report_file=erc_report_file,
+        erc_passed=erc_passed,
+        bom_file=bom_file,
+        cpl_file=cpl_file,
         top_assets={k: str(v) for k, v in top_bundle.items()},
         bottom_assets={k: str(v) for k, v in bottom_bundle.items()},
         pcb_record_counts=pcb_counts,

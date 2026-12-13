@@ -22,6 +22,7 @@ from silkforge.eda.eprj3 import (
 from silkforge.eda.pcb_builder import (
     LAYER_IDS,
     BuildProjectArtifacts,
+    apply_enig_qr_to_card,
     build_art_eprj3_project,
 )
 
@@ -40,6 +41,7 @@ __all__ = [
     "MM_PER_MIL",
     "STANDARD_2L_LAYERS",
     "SessionInfo",
+    "apply_enig_qr_to_card",
     "build_art_eprj3_project",
     "generate_record_id",
     "mil_to_mm",
