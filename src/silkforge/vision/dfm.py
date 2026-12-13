@@ -109,9 +109,13 @@ def measure_min_feature_mm(binary_mask: np.ndarray, px_per_mm: float) -> float |
 
 
 def measure_min_bridge_mm(binary_mask: np.ndarray, px_per_mm: float) -> float | None:
-    """Measure minimum soldermask dam (gap in mm) separating distinct ENIG islands."""
+    """Measure minimum soldermask dam (gap in mm) separating distinct ENIG islands.
+
+    Uses 8-connectivity so diagonally-touching corners (e.g. QR checkerboard modules)
+    are not falsely flagged as sub-pixel gaps while true separated islands are checked.
+    """
     mask = binary_mask.astype(bool)
-    labeled, num_features = ndimage.label(mask)
+    labeled, num_features = ndimage.label(mask, structure=np.ones((3, 3), dtype=int))
     if num_features < 2:
         return None
 

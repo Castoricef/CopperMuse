@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -57,11 +58,75 @@ def _brushed_enig_gold_texture(h: int, w: int) -> np.ndarray:
     return np.clip(color, 0, 255).astype(np.uint8)
 
 
+def _draw_circuit_overlay(
+    image: Image.Image,
+    *,
+    circuit: Any,
+    side_name: str,
+    board_width_mm: float,
+    board_height_mm: float,
+    origin_x: float,
+    origin_y: float,
+    scale_x: float,
+    scale_y: float,
+) -> None:
+    """Overlay functional copper traces, vias, and SMD components onto a 2D PCB preview."""
+    if circuit is None:
+        return
+    draw = ImageDraw.Draw(image)
+    target_layer = "TopLayer" if side_name == "top" else "BottomLayer"
+    _ = (board_width_mm, board_height_mm)
+
+    # 1. Copper routing tracks on this layer (subtle embossed copper tint under soldermask)
+    for seg in getattr(circuit, "tracks", []):
+        if seg.layer != target_layer:
+            continue
+        x1 = origin_x + seg.x1_mm * scale_x
+        y1 = origin_y + seg.y1_mm * scale_y
+        x2 = origin_x + seg.x2_mm * scale_x
+        y2 = origin_y + seg.y2_mm * scale_y
+        w_px = max(2, int(round(seg.width_mm * scale_x)))
+        color = (196, 152, 68) if seg.net == "NFC_COIL" else (182, 146, 86)
+        draw.line([(x1, y1), (x2, y2)], fill=color, width=w_px)
+
+    # 2. Through-hole vias (visible on both sides as ENIG annular ring + dark drill)
+    for via in getattr(circuit, "vias", []):
+        vx = origin_x + via.x_mm * scale_x
+        vy = origin_y + via.y_mm * scale_y
+        r_out = max(3.0, (via.diameter_mm / 2.0) * scale_x)
+        r_in = max(1.5, (via.drill_mm / 2.0) * scale_x)
+        draw.ellipse([vx - r_out, vy - r_out, vx + r_out, vy + r_out], fill=(228, 184, 72))
+        draw.ellipse([vx - r_in, vy - r_in, vx + r_in, vy + r_in], fill=(26, 28, 34))
+
+    # 3. SMD component bodies + ENIG pads + designator text
+    for comp in getattr(circuit, "components", []):
+        if comp.layer != target_layer:
+            continue
+        cx = origin_x + comp.x_mm * scale_x
+        cy = origin_y + comp.y_mm * scale_y
+        if "SO-8" in comp.footprint:
+            bw, bh = 5.0 * scale_x, 4.0 * scale_y
+            # 8 SOIC pins (4 top, 4 bottom)
+            for p_idx in range(4):
+                px = cx + (p_idx - 1.5) * 1.27 * scale_x
+                draw.rectangle([px - 0.3 * scale_x, cy - bh * 0.72, px + 0.3 * scale_x, cy + bh * 0.72], fill=(235, 198, 92))
+            draw.rectangle([cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2], fill=(32, 34, 40), outline=(90, 96, 110))
+            # Pin 1 orientation dot (0-deg bottom-left/top-left marker)
+            draw.ellipse([cx - bw / 2 + 3, cy - bh / 2 + 3, cx - bw / 2 + 9, cy - bh / 2 + 9], fill=(220, 224, 232))
+        else:
+            bw, bh = 2.0 * scale_x, 1.2 * scale_y
+            draw.rectangle([cx - bw * 0.65, cy - bh * 0.52, cx + bw * 0.65, cy + bh * 0.52], fill=(232, 194, 88))
+            body_fill = (40, 210, 145) if comp.designator.startswith("D") else (48, 52, 62)
+            draw.rectangle([cx - bw * 0.38, cy - bh * 0.45, cx + bw * 0.38, cy + bh * 0.45], fill=body_fill)
+        draw.text((cx - 10, cy + bh * 0.65 + 2), comp.designator, fill=(40, 48, 66))
+
+
 def render_side_preview(
     side: SeparatedSide,
     *,
     keepouts: list[KeepoutZone] | None = None,
     show_keepouts: bool = False,
+    circuit: Any = None,
     padding_px: int = 36,
 ) -> Image.Image:
     """Render a photorealistic 2D PCB composite preview (soldermask + color silk + 24K ENIG)."""
@@ -122,17 +187,31 @@ def render_side_preview(
     backdrop.alpha_composite(shadow_layer)
     backdrop.alpha_composite(board_img, (padding_px, padding_px))
 
+    px_per_mm_x = w / max(side.config.board_width_mm, 1e-6)
+    px_per_mm_y = h / max(side.config.board_height_mm, 1e-6)
+    if circuit is not None:
+        _draw_circuit_overlay(
+            backdrop,
+            circuit=circuit,
+            side_name=side.side,
+            board_width_mm=side.config.board_width_mm,
+            board_height_mm=side.config.board_height_mm,
+            origin_x=float(padding_px),
+            origin_y=float(padding_px),
+            scale_x=px_per_mm_x,
+            scale_y=px_per_mm_y,
+        )
+
     # Optional keepout overlay (for Case 2 NFC coil keepout visualization)
     if show_keepouts and keepouts:
         draw = ImageDraw.Draw(backdrop)
-        px_per_mm = w / max(side.config.board_width_mm, 1e-6)
         for zone in keepouts:
             if zone.side not in ("both", side.side):
                 continue
-            x0 = padding_px + zone.x_mm * px_per_mm
-            y0 = padding_px + zone.y_mm * px_per_mm
-            x1 = padding_px + (zone.x_mm + zone.width_mm) * px_per_mm
-            y1 = padding_px + (zone.y_mm + zone.height_mm) * px_per_mm
+            x0 = padding_px + zone.x_mm * px_per_mm_x
+            y0 = padding_px + zone.y_mm * px_per_mm_y
+            x1 = padding_px + (zone.x_mm + zone.width_mm) * px_per_mm_x
+            y1 = padding_px + (zone.y_mm + zone.height_mm) * px_per_mm_y
             draw.rectangle([x0, y0, x1, y1], outline=(0, 224, 255, 220), width=3)
 
     return backdrop.convert("RGB")
@@ -142,6 +221,7 @@ def render_inspection_sheet(
     side: SeparatedSide,
     *,
     keepouts: list[KeepoutZone] | None = None,
+    circuit: Any = None,
     tile_width: int = 720,
 ) -> Image.Image:
     """Render a 2x2 engineering layer inspection sheet (Preview / Silk / ENIG / Vector Map)."""
@@ -152,7 +232,13 @@ def render_inspection_sheet(
     gap = 18
 
     # Tile 1: Composite 2D PCB Preview
-    t1 = render_side_preview(side, keepouts=keepouts, show_keepouts=bool(keepouts), padding_px=16)
+    t1 = render_side_preview(
+        side,
+        keepouts=keepouts,
+        show_keepouts=bool(keepouts),
+        circuit=circuit,
+        padding_px=16,
+    )
     t1 = t1.resize((tile_width, tile_h), Image.Resampling.LANCZOS)
 
     # Tile 2: Color Silkscreen layer over neutral checker/dark gray
@@ -193,6 +279,18 @@ def render_inspection_sheet(
                 outline=(0, 235, 255),
                 width=2,
             )
+    if circuit is not None:
+        _draw_circuit_overlay(
+            t4,
+            circuit=circuit,
+            side_name=side.side,
+            board_width_mm=side.config.board_width_mm,
+            board_height_mm=side.config.board_height_mm,
+            origin_x=0.0,
+            origin_y=0.0,
+            scale_x=sx,
+            scale_y=sy,
+        )
 
     # Assemble 2x2 sheet
     sheet_w = gap * 3 + tile_width * 2
@@ -229,6 +327,7 @@ def save_preview_bundle(
     output_dir: str | Path,
     *,
     keepouts: list[KeepoutZone] | None = None,
+    circuit: Any = None,
 ) -> dict[str, Path]:
     """Save color silkscreen PNG, ENIG mask PNG, 2D PCB preview, and 4-up inspection sheet."""
     out = Path(output_dir)
@@ -244,8 +343,8 @@ def save_preview_bundle(
     Image.fromarray(np.where(side.enig_mask, 255, 0).astype(np.uint8), mode="L").save(
         enig_path, dpi=(side.config.dpi, side.config.dpi)
     )
-    render_side_preview(side, keepouts=keepouts, show_keepouts=bool(keepouts)).save(preview_path)
-    render_inspection_sheet(side, keepouts=keepouts).save(sheet_path)
+    render_side_preview(side, keepouts=keepouts, show_keepouts=bool(keepouts), circuit=circuit).save(preview_path)
+    render_inspection_sheet(side, keepouts=keepouts, circuit=circuit).save(sheet_path)
 
     return {
         "color_silk": silk_path,
