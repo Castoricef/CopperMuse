@@ -1,4 +1,4 @@
-"""Typed Pydantic contracts for SilkForge's multimodal planning and self-healing loop."""
+"""Typed Pydantic contracts for CopperMuse's multimodal planning and self-healing loop."""
 
 from __future__ import annotations
 
@@ -6,9 +6,9 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from silkforge.eda.pcb_builder import BuildProjectArtifacts
-from silkforge.templates.enig_qr import ECCLevel, QRPolarity
-from silkforge.vision.separator import GoldStrategy, OutlineMode
+from coppermuse.eda.pcb_builder import BuildProjectArtifacts
+from coppermuse.templates.enig_qr import ECCLevel, QRPolarity
+from coppermuse.vision.separator import GoldStrategy, OutlineMode
 
 ProjectArchetype = Literal["art_gold_card", "nfc_glow_badge", "shaped_qr_card"]
 
@@ -30,7 +30,7 @@ class ArtworkProfile(BaseModel):
 class PCBDesignPlan(BaseModel):
     """Structured PCB process and layout plan produced by the Multimodal Planner Agent."""
 
-    project_name: str = Field(default="SilkForgeCard", min_length=1, max_length=64)
+    project_name: str = Field(default="CopperMuseCard", min_length=1, max_length=64)
     archetype: ProjectArchetype = "art_gold_card"
     rationale: str = Field(default="", description="Concise engineering & aesthetic rationale.")
 
@@ -112,7 +112,7 @@ class IterationRecord(BaseModel):
 
 
 class AgentRunResult(BaseModel):
-    """Final deliverable returned by `SilkForgeAgent.run()`."""
+    """Final deliverable returned by `CopperMuseAgent.run()`."""
 
     success: bool
     iterations_used: int

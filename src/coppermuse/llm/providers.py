@@ -10,9 +10,9 @@ from typing import Any
 import httpx
 from openai import OpenAI
 
-from silkforge.config import ProviderName, SilkForgeSettings
-from silkforge.llm.base import BaseLLMProvider, LLMError
-from silkforge.llm.types import (
+from coppermuse.config import ProviderName, CopperMuseSettings
+from coppermuse.llm.base import BaseLLMProvider, LLMError
+from coppermuse.llm.types import (
     LLMMessage,
     LLMResponse,
     ProviderCapabilities,
@@ -415,11 +415,11 @@ class GeminiProvider(BaseLLMProvider):
 
 def create_provider(
     provider: ProviderName,
-    settings: SilkForgeSettings,
+    settings: CopperMuseSettings,
     *,
     http_client: httpx.Client | None = None,
 ) -> BaseLLMProvider:
-    """Factory that constructs a configured provider adapter from SilkForgeSettings."""
+    """Factory that constructs a configured provider adapter from CopperMuseSettings."""
     api_key = settings.get_api_key(provider)
     model = settings.get_model(provider)
     base_url = settings.get_base_url(provider)

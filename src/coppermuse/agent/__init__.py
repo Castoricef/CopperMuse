@@ -1,11 +1,11 @@
 """Multimodal planning, visual critique, and DFM self-healing agent workflows."""
 
-from silkforge.agent.prompts import (
+from coppermuse.agent.prompts import (
     CRITIC_SYSTEM_PROMPT,
     PLANNER_SYSTEM_PROMPT,
     REPAIR_SYSTEM_PROMPT,
 )
-from silkforge.agent.schemas import (
+from coppermuse.agent.schemas import (
     AgentRunResult,
     ArtworkProfile,
     IterationRecord,
@@ -14,7 +14,7 @@ from silkforge.agent.schemas import (
     ProjectArchetype,
     VisualCritique,
 )
-from silkforge.agent.workflow import SilkForgeAgent, profile_artwork
+from coppermuse.agent.workflow import CopperMuseAgent, profile_artwork
 
 __all__ = [
     "AgentRunResult",
@@ -26,7 +26,7 @@ __all__ = [
     "PlanPatch",
     "ProjectArchetype",
     "REPAIR_SYSTEM_PROMPT",
-    "SilkForgeAgent",
+    "CopperMuseAgent",
     "VisualCritique",
     "profile_artwork",
 ]

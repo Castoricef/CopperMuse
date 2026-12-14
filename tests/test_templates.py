@@ -12,9 +12,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-from silkforge.cli import main as cli_main
-from silkforge.eda import Eprj3Project, apply_enig_qr_to_card, build_art_eprj3_project
-from silkforge.templates import (
+from coppermuse.cli import main as cli_main
+from coppermuse.eda import Eprj3Project, apply_enig_qr_to_card, build_art_eprj3_project
+from coppermuse.templates import (
     ENIGQRConfig,
     NFCGlowConfig,
     encode_qr_matrix,
@@ -23,7 +23,7 @@ from silkforge.templates import (
     synthesize_nfc_glow_circuit,
     verify_nfc_circuit_erc,
 )
-from silkforge.templates.enig_qr import (
+from coppermuse.templates.enig_qr import (
     _ALIGNMENT_CENTERS,
     _GF_EXP,
     _VERSION_ECC_TABLE,
@@ -31,7 +31,7 @@ from silkforge.templates.enig_qr import (
     _gf_mul,
     _mask_condition,
 )
-from silkforge.vision import LayerSeparationConfig, separate_card_layers
+from coppermuse.vision import LayerSeparationConfig, separate_card_layers
 
 
 def _segments_strictly_cross(
@@ -254,10 +254,10 @@ class TestENIGQRTemplate(unittest.TestCase):
         self.assertEqual(_compute_format_bits("L", 0), 0x77C4)
 
         for payload, ecc in (
-            ("SILKFORGE", "M"),
-            ("https://oshwhub.com/silkforge", "M"),
-            ("https://github.com/silkforge-agent", "Q"),
-            ("SilkForge-PCB-2026-MultiBlock-Payload-Verification-URL!", "M"),
+            ("COPPERMUSE", "M"),
+            ("https://oshwhub.com/coppermuse", "M"),
+            ("https://github.com/coppermuse", "Q"),
+            ("CopperMuse-PCB-2026-MultiBlock-Payload-Verification-URL!", "M"),
         ):
             mat, version, _ = encode_qr_matrix(payload, ecc=ecc)  # type: ignore[arg-type]
             # Verify dark module per ISO/IEC 18004 Section 7.9
@@ -289,7 +289,7 @@ class TestENIGQRTemplate(unittest.TestCase):
                         "--back",
                         str(back_p),
                         "--url",
-                        "https://oshwhub.com/silkforge",
+                        "https://oshwhub.com/coppermuse",
                         "--out",
                         str(out_qr),
                         "--name",

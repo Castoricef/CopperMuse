@@ -1,10 +1,10 @@
-# SilkForge 系统架构设计
+# CopperMuse 系统架构设计
 
 > 面向嘉立创彩色丝印与 24K 沉金工艺的多模态功能性 PCB 自主创作智能体
 
 ## 1. 总体架构与双闭环工作流
 
-SilkForge 采用 **「大模型视觉规划/反思决策 + Python 确定性几何/射频工具链 + 嘉立创 EDA CLI / `.eprj3` 工程底座」** 分层架构，避免大模型直接手写裸坐标产生幻觉，同时保留端到端自主规划、视觉自检与故障自愈能力。
+CopperMuse 采用 **「大模型视觉规划/反思决策 + Python 确定性几何/射频工具链 + 嘉立创 EDA CLI / `.eprj3` 工程底座」** 分层架构，避免大模型直接手写裸坐标产生幻觉，同时保留端到端自主规划、视觉自检与故障自愈能力。
 
 ```mermaid
 flowchart TD
@@ -30,7 +30,7 @@ flowchart TD
 
 ## 2. 四大模型统一适配与节点路由
 
-所有大模型通过 [src/silkforge/llm/](file:///d:/Antigravity/scratch/silkforge-agent/src/silkforge/llm/__init__.py) 统一接口接入，支持按节点（`vision` / `reasoning` / `critic`）自由组合，并自动采集延迟与 Token 统计供 [eval/benchmark.py](file:///d:/Antigravity/scratch/silkforge-agent/eval/benchmark.py) 横向评测：
+所有大模型通过 [src/coppermuse/llm/](../src/coppermuse/llm/__init__.py) 统一接口接入，支持按节点（`vision` / `reasoning` / `critic`）自由组合，并自动采集延迟与 Token 统计供 [eval/benchmark.py](../eval/benchmark.py) 横向评测：
 
 | Provider | 协议适配方式 | 默认模型 | 多模态图像 | JSON 结构化 | 典型角色定位 |
 | :--- | :--- | :--- | :---: | :---: | :--- |
@@ -41,7 +41,7 @@ flowchart TD
 
 ## 3. 嘉立创彩印 + 24K 沉金确定性工艺约束
 
-由 [src/silkforge/vision/dfm.py](file:///d:/Antigravity/scratch/silkforge-agent/src/silkforge/vision/dfm.py) 实现量化校验，任何违反均返回实测值、工艺阈值与修复建议：
+由 [src/coppermuse/vision/dfm.py](../src/coppermuse/vision/dfm.py) 实现量化校验，任何违反均返回实测值、工艺阈值与修复建议：
 
 1. **白油基板约束**：启用嘉立创彩色丝印时强制校验 `soldermask_color == "white"`。
 2. **沉金铜皮配对**：每处 24K 沉金阻焊开窗（`TopSolderMaskLayer` / `BottomSolderMaskLayer`）必须严格配对底层信号铜皮（`TopLayer` / `BottomLayer`），防止裸露 FR4 基材。
@@ -50,7 +50,7 @@ flowchart TD
 
 ## 4. 功能性硬件模板与 `.eprj3` 工程底座
 
-* **`.eprj3` V3 日志文档引擎**（[src/silkforge/eda/eprj3.py](file:///d:/Antigravity/scratch/silkforge-agent/src/silkforge/eda/eprj3.py)）：遵循官方 `easyeda-eprj3-format` 的 `{envelope}||{payload}|` 追加式日志规范，支持递增 `ticket` 最终一致性归并、空串墓碑删除与文档压实。
-* **EDA CLI / MCP 桥接**（[src/silkforge/eda/cli_bridge.py](file:///d:/Antigravity/scratch/silkforge-agent/src/silkforge/eda/cli_bridge.py)）：封装 `lceda-pro`（`>= V4.1.70`）的 `doctor`、`open --headless`、`session`、`invoke`（执行 `eda.pcb_Drc.check`）与 `--mcp stdio` 接口。
-* **NFC 13.56 MHz 感应发光模板**（[src/silkforge/templates/nfc_glow.py](file:///d:/Antigravity/scratch/silkforge-agent/src/silkforge/templates/nfc_glow.py)）：使用 Modified Wheeler 公式计算平面矩形螺旋线圈电感并匹配 E12 调谐电容；锁定 `ST25DV04KC-IE8S3`（`C5221752`）0° 正常焊接引脚定义，并向正反面注入强制电磁净空区（0% 装饰覆铜）。
-* **24K 沉金二维码模板**（[src/silkforge/templates/enig_qr.py](file:///d:/Antigravity/scratch/silkforge-agent/src/silkforge/templates/enig_qr.py)）：零依赖纯 Python ISO/IEC 18004 编码器（GF(256) RS 纠错 + 8 掩膜优选 + BCH(15,5) 格式信息），自动强制 4 模块高对比静区与 ≥ 0.35 mm 模块宽。
+* **`.eprj3` V3 日志文档引擎**（[src/coppermuse/eda/eprj3.py](../src/coppermuse/eda/eprj3.py)）：遵循官方 `easyeda-eprj3-format` 的 `{envelope}||{payload}|` 追加式日志规范，支持递增 `ticket` 最终一致性归并、空串墓碑删除与文档压实。
+* **EDA CLI / MCP 桥接**（[src/coppermuse/eda/cli_bridge.py](../src/coppermuse/eda/cli_bridge.py)）：封装 `lceda-pro`（`>= V4.1.70`）的 `doctor`、`open --headless`、`session`、`invoke`（执行 `eda.pcb_Drc.check`）与 `--mcp stdio` 接口。
+* **NFC 13.56 MHz 感应发光模板**（[src/coppermuse/templates/nfc_glow.py](../src/coppermuse/templates/nfc_glow.py)）：使用 Modified Wheeler 公式计算平面矩形螺旋线圈电感并匹配 E12 调谐电容；锁定 `ST25DV04KC-IE8S3`（`C5221752`）0° 正常焊接引脚定义，并向正反面注入强制电磁净空区（0% 装饰覆铜）。
+* **24K 沉金二维码模板**（[src/coppermuse/templates/enig_qr.py](../src/coppermuse/templates/enig_qr.py)）：零依赖纯 Python ISO/IEC 18004 编码器（GF(256) RS 纠错 + 8 掩膜优选 + BCH(15,5) 格式信息），自动强制 4 模块高对比静区与 ≥ 0.35 mm 模块宽。

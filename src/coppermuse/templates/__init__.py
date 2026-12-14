@@ -1,6 +1,6 @@
 """Reusable functional micro-circuit & hardware templates (NFC glow, 24K ENIG QR)."""
 
-from silkforge.templates.enig_qr import (
+from coppermuse.templates.enig_qr import (
     ECCLevel,
     ENIGQRConfig,
     ENIGQRPlacement,
@@ -9,7 +9,7 @@ from silkforge.templates.enig_qr import (
     generate_enig_qr_placement,
     stamp_enig_qr_onto_layers,
 )
-from silkforge.templates.nfc_glow import (
+from coppermuse.templates.nfc_glow import (
     CoilPhysicsReport,
     ComponentSpec,
     ERCFinding,

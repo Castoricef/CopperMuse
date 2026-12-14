@@ -1,4 +1,4 @@
-"""End-to-end CLI tests for `silkforge doctor` and `silkforge eprj3` commands."""
+"""End-to-end CLI tests for `coppermuse doctor` and `coppermuse eprj3` commands."""
 
 from __future__ import annotations
 
@@ -9,10 +9,10 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from silkforge.cli import main
+from coppermuse.cli import main
 
 
-class TestSilkForgeCli(unittest.TestCase):
+class TestCopperMuseCli(unittest.TestCase):
     def _run_cli(self, argv: list[str]) -> tuple[int, str]:
         buf = io.StringIO()
         with redirect_stdout(buf):

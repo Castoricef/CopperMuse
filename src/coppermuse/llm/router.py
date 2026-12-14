@@ -1,4 +1,4 @@
-"""Role-based multi-model router and telemetry collector for SilkForge."""
+"""Role-based multi-model router and telemetry collector for CopperMuse."""
 
 from __future__ import annotations
 
@@ -7,10 +7,10 @@ from typing import Any, TypeVar
 import httpx
 from pydantic import BaseModel
 
-from silkforge.config import ProviderName, SilkForgeSettings, TaskRole
-from silkforge.llm.base import BaseLLMProvider
-from silkforge.llm.providers import create_provider
-from silkforge.llm.types import (
+from coppermuse.config import ProviderName, CopperMuseSettings, TaskRole
+from coppermuse.llm.base import BaseLLMProvider
+from coppermuse.llm.providers import create_provider
+from coppermuse.llm.types import (
     CallRecord,
     LLMMessage,
     LLMResponse,
@@ -26,12 +26,12 @@ class ModelRouter:
 
     def __init__(
         self,
-        settings: SilkForgeSettings | None = None,
+        settings: CopperMuseSettings | None = None,
         *,
         providers: dict[ProviderName, BaseLLMProvider] | None = None,
         http_clients: dict[ProviderName, httpx.Client] | None = None,
     ) -> None:
-        self.settings = settings or SilkForgeSettings()
+        self.settings = settings or CopperMuseSettings()
         self._providers: dict[ProviderName, BaseLLMProvider] = dict(providers or {})
         self._http_clients = dict(http_clients or {})
         self.call_history: list[CallRecord] = []

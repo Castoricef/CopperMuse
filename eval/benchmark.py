@@ -1,4 +1,4 @@
-"""Four-model horizontal evaluation harness for SilkForge (Gemini / DeepSeek / OpenAI / Grok).
+"""Four-model horizontal evaluation harness for CopperMuse (Gemini / DeepSeek / OpenAI / Grok).
 
 Supports:
   - `--mode live`: runs real API requests against every configured provider in `.env`
@@ -18,9 +18,9 @@ from typing import Any, Literal
 import httpx
 from pydantic import BaseModel, Field
 
-from silkforge.agent import PCBDesignPlan, SilkForgeAgent
-from silkforge.config import ProviderName, SilkForgeSettings
-from silkforge.llm import ModelRouter
+from coppermuse.agent import PCBDesignPlan, CopperMuseAgent
+from coppermuse.config import ProviderName, CopperMuseSettings
+from coppermuse.llm import ModelRouter
 
 ALL_PROVIDERS: tuple[ProviderName, ...] = ("gemini", "deepseek", "openai", "grok")
 
@@ -81,7 +81,7 @@ class BenchmarkReport(BaseModel):
 
 
 def default_benchmark_cases(repo_root: Path) -> list[BenchmarkCaseSpec]:
-    """Return the 4 standardized SilkForge evaluation cases (3 contest cases + fault-injection)."""
+    """Return the 4 standardized CopperMuse evaluation cases (3 contest cases + fault-injection)."""
     ex1 = repo_root / "examples" / "01_art_gold_card" / "assets"
     ex2 = repo_root / "examples" / "02_nfc_glow_badge" / "assets"
     ex3 = repo_root / "examples" / "03_shaped_qr_card" / "assets"
@@ -132,7 +132,7 @@ def default_benchmark_cases(repo_root: Path) -> list[BenchmarkCaseSpec]:
         BenchmarkCaseSpec(
             case_id="03_shaped_qr_card",
             title="异形轮廓沉金二维码创客名片",
-            user_prompt="根据透明背景盾形轮廓提取异形板框，尺寸 72x72mm，背面生成可扫码 24K 沉金二维码，链接 https://oshwhub.com/silkforge 。",
+            user_prompt="根据透明背景盾形轮廓提取异形板框，尺寸 72x72mm，背面生成可扫码 24K 沉金二维码，链接 https://oshwhub.com/coppermuse 。",
             front_image=str(ex3 / "shield_front.png"),
             back_image=str(ex3 / "shield_back.png"),
             project_name="EvalShapedQRCard",
@@ -236,7 +236,7 @@ def _synthesize_dry_run_response_json(user_text: str) -> str:
             "border_width_mm": 0.65,
             "enable_nfc_glow": False,
             "enable_enig_qr": True,
-            "qr_payload": "https://oshwhub.com/silkforge",
+            "qr_payload": "https://oshwhub.com/coppermuse",
             "qr_module_mm": 0.62,
             "qr_side": "bottom",
             "qr_polarity": "enig_on_white",
@@ -265,7 +265,7 @@ def _synthesize_dry_run_response_json(user_text: str) -> str:
     return json.dumps(plan, ensure_ascii=False)
 
 
-def _build_dry_run_http_clients(settings: SilkForgeSettings) -> dict[ProviderName, httpx.Client]:
+def _build_dry_run_http_clients(settings: CopperMuseSettings) -> dict[ProviderName, httpx.Client]:
     """Create protocol-accurate MockTransport clients for Gemini, DeepSeek, OpenAI, and Grok."""
     def _gemini_handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content.decode("utf-8"))
@@ -326,7 +326,7 @@ def _build_dry_run_http_clients(settings: SilkForgeSettings) -> dict[ProviderNam
 def render_markdown_report(report: BenchmarkReport) -> str:
     """Format BenchmarkReport into a publication-ready Chinese Markdown comparison table."""
     lines = [
-        "# SilkForge 四模型横向评测报告",
+        "# CopperMuse 四模型横向评测报告",
         "",
         f"- **评测模式**：`{report.mode}`",
         f"- **生成时间**：`{report.generated_at}`",
@@ -365,10 +365,10 @@ def run_benchmark(
     mode: Literal["live", "dry-run"] = "dry-run",
     providers: list[ProviderName] | None = None,
     dpi: int = 200,
-    settings: SilkForgeSettings | None = None,
+    settings: CopperMuseSettings | None = None,
 ) -> BenchmarkReport:
     """Execute the 4-case benchmark across requested model providers and save JSON + Markdown reports."""
-    base_settings = settings or SilkForgeSettings()
+    base_settings = settings or CopperMuseSettings()
     if mode == "dry-run":
         effective_settings = base_settings.model_copy(
             update={
@@ -400,7 +400,7 @@ def run_benchmark(
         for case in cases:
             http_clients = _build_dry_run_http_clients(effective_settings) if mode == "dry-run" else None
             router = ModelRouter(effective_settings, http_clients=http_clients)
-            agent = SilkForgeAgent(
+            agent = CopperMuseAgent(
                 router=router,
                 settings=effective_settings,
                 planner_provider=provider,
@@ -500,7 +500,7 @@ def run_benchmark(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="SilkForge Four-Model Benchmark Runner")
+    parser = argparse.ArgumentParser(description="CopperMuse Four-Model Benchmark Runner")
     parser.add_argument("--mode", choices=["live", "dry-run"], default="dry-run")
     parser.add_argument(
         "--providers",

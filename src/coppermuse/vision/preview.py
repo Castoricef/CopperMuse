@@ -9,9 +9,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage
 
-from silkforge.vision.dfm import KeepoutZone
-from silkforge.vision.separator import SeparatedSide
-from silkforge.vision.vectorizer import polygon_area
+from coppermuse.vision.dfm import KeepoutZone
+from coppermuse.vision.separator import SeparatedSide
+from coppermuse.vision.vectorizer import polygon_area
 
 SOLDERMASK_PALETTE: dict[str, tuple[int, int, int]] = {
     "white": (246, 245, 240),

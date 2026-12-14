@@ -1,6 +1,6 @@
 """Unified multi-model provider layer (Gemini, DeepSeek, OpenAI, Grok)."""
 
-from silkforge.llm.base import (
+from coppermuse.llm.base import (
     BaseLLMProvider,
     CapabilityMismatchError,
     LLMError,
@@ -8,14 +8,14 @@ from silkforge.llm.base import (
     StructuredOutputError,
     extract_json_payload,
 )
-from silkforge.llm.providers import (
+from coppermuse.llm.providers import (
     GeminiProvider,
     OpenAICompatibleProvider,
     create_provider,
     infer_capabilities,
 )
-from silkforge.llm.router import ModelRouter
-from silkforge.llm.types import (
+from coppermuse.llm.router import ModelRouter
+from coppermuse.llm.types import (
     CallRecord,
     ImageInput,
     LLMMessage,

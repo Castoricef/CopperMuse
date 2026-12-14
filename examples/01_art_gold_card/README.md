@@ -12,15 +12,15 @@
 # 方式 A：运行完整双面案例脚本（自动生成内置参考插画并构建双面 .eprj3）
 .venv\Scripts\python.exe examples\01_art_gold_card\run_example.py
 
-# 方式 B：使用 SilkForge CLI 直接处理任意自定义双面插画
-.venv\Scripts\silkforge.exe build-card `
+# 方式 B：使用 CopperMuse CLI 直接处理任意自定义双面插画
+.venv\Scripts\coppermuse.exe build-card `
   --front examples\01_art_gold_card\assets\sample_front.png `
   --back examples\01_art_gold_card\assets\sample_back.png `
   --out outputs\01_art_gold_card\CelestialFirefly.eprj3 `
   --name CelestialFirefly
 
 # 检查生成的 .eprj3 工程结构与图元数量
-.venv\Scripts\silkforge.exe eprj3 inspect outputs\01_art_gold_card\CelestialFirefly.eprj3
+.venv\Scripts\coppermuse.exe eprj3 inspect outputs\01_art_gold_card\CelestialFirefly.eprj3
 ```
 
 ## 预期产出物

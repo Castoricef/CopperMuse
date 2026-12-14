@@ -1,6 +1,6 @@
 """Image layer separation, ENIG solder-mask opening, DFM preflight, and 2D PCB preview."""
 
-from silkforge.vision.dfm import (
+from coppermuse.vision.dfm import (
     BoardSide,
     DFMReport,
     DFMSeverity,
@@ -13,13 +13,13 @@ from silkforge.vision.dfm import (
     measure_min_feature_mm,
     merge_dfm_reports,
 )
-from silkforge.vision.preview import (
+from coppermuse.vision.preview import (
     SOLDERMASK_PALETTE,
     render_inspection_sheet,
     render_side_preview,
     save_preview_bundle,
 )
-from silkforge.vision.separator import (
+from coppermuse.vision.separator import (
     GoldStrategy,
     LayerSeparationConfig,
     OutlineMode,
@@ -30,7 +30,7 @@ from silkforge.vision.separator import (
     separate_card_layers,
     separate_side_layers,
 )
-from silkforge.vision.vectorizer import (
+from coppermuse.vision.vectorizer import (
     Point2D,
     PolygonWithHoles,
     extract_shaped_outline,

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from silkforge.eda import EasyEDACliBridge
+from coppermuse.eda import EasyEDACliBridge
 
 
 class TestEasyEDACliBridge(unittest.TestCase):

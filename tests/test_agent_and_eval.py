@@ -1,4 +1,4 @@
-"""Unit & integration tests for SilkForgeAgent dual-loop self-healing and 4-model benchmark."""
+"""Unit & integration tests for CopperMuseAgent dual-loop self-healing and 4-model benchmark."""
 
 from __future__ import annotations
 
@@ -10,16 +10,16 @@ from pathlib import Path
 
 from PIL import Image
 
-from silkforge.agent import (
+from coppermuse.agent import (
     PCBDesignPlan,
     PlanPatch,
-    SilkForgeAgent,
+    CopperMuseAgent,
     VisualCritique,
     profile_artwork,
 )
-from silkforge.config import ProviderName, SilkForgeSettings
-from silkforge.eda import EasyEDACliBridge
-from silkforge.llm import (
+from coppermuse.config import ProviderName, CopperMuseSettings
+from coppermuse.eda import EasyEDACliBridge
+from coppermuse.llm import (
     BaseLLMProvider,
     LLMMessage,
     LLMResponse,
@@ -68,7 +68,7 @@ class _ScriptedProvider(BaseLLMProvider):
         )
 
 
-class TestSilkForgeAgentSelfHealing(unittest.TestCase):
+class TestCopperMuseAgentSelfHealing(unittest.TestCase):
     def test_fault_injection_dfm_and_keepout_self_healing_loop(self) -> None:
         """Inject green soldermask + disabled NFC keepout + thin edge clearance; verify autonomous healing."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -112,12 +112,12 @@ class TestSilkForgeAgentSelfHealing(unittest.TestCase):
             deepseek_mock = _ScriptedProvider("deepseek", [repair_patch.model_dump_json()], supports_vision=False)
             gemini_mock = _ScriptedProvider("gemini", [critic_ok.model_dump_json()], supports_vision=True)
 
-            settings = SilkForgeSettings(_env_file=None)
+            settings = CopperMuseSettings(_env_file=None)
             router = ModelRouter(
                 settings,
                 providers={"gemini": gemini_mock, "deepseek": deepseek_mock},
             )
-            agent = SilkForgeAgent(router=router, settings=settings)
+            agent = CopperMuseAgent(router=router, settings=settings)
 
             result = agent.run(
                 user_prompt="Build NFC glow badge",
@@ -181,10 +181,10 @@ class TestSilkForgeAgentSelfHealing(unittest.TestCase):
             )
             deepseek_mock = _ScriptedProvider("deepseek", [repair_patch.model_dump_json()], supports_vision=False)
             router = ModelRouter(
-                SilkForgeSettings(_env_file=None),
+                CopperMuseSettings(_env_file=None),
                 providers={"gemini": gemini_mock, "deepseek": deepseek_mock},
             )
-            agent = SilkForgeAgent(router=router)
+            agent = CopperMuseAgent(router=router)
             res = agent.run(
                 user_prompt="Pure art card",
                 front_image=front_p,
@@ -228,9 +228,9 @@ class TestSilkForgeAgentSelfHealing(unittest.TestCase):
             bridge = EasyEDACliBridge(cli_bin=str(fake_bin), runner=mock_cli_runner)
             patch = PlanPatch(diagnosis="Widened edge clearance for EDA CLI DRC", changes={"edge_clearance_mm": 0.6})
             deepseek_mock = _ScriptedProvider("deepseek", [patch.model_dump_json()], supports_vision=False)
-            router = ModelRouter(SilkForgeSettings(_env_file=None), providers={"deepseek": deepseek_mock})
+            router = ModelRouter(CopperMuseSettings(_env_file=None), providers={"deepseek": deepseek_mock})
 
-            agent = SilkForgeAgent(router=router, eda_bridge=bridge)
+            agent = CopperMuseAgent(router=router, eda_bridge=bridge)
             res = agent.run(
                 user_prompt="Card with CLI DRC",
                 front_image=front_p,

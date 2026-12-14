@@ -1,4 +1,4 @@
-# SilkForge 四模型横向评测套件
+# CopperMuse 四模型横向评测套件
 
 用于对 **Gemini、DeepSeek、OpenAI（GPT 系列）与 Grok** 在全部 3 个标准测试案例 + 1 个「多违规注入自愈压测」任务上进行端到端对比评测，量化统计任务通过率、违规自修复能力、平均迭代轮次、耗时与 Token 消耗。
 
@@ -13,11 +13,11 @@
 
 ```powershell
 # 1. 离线全协议验证模式（零 API 费用，使用各家真实协议 Mock 验证完整评测链路）
-.venv\Scripts\silkforge.exe eval --mode dry-run
+.venv\Scripts\coppermuse.exe eval --mode dry-run
 # 或直接运行脚本：.venv\Scripts\python.exe eval\benchmark.py --mode dry-run
 
 # 2. 真机 API 横向评测模式（自动扫描 .env 中已配置的模型 Key 并生成真实对比表）
-.venv\Scripts\silkforge.exe eval --mode live --providers gemini,deepseek,openai,grok
+.venv\Scripts\coppermuse.exe eval --mode live --providers gemini,deepseek,openai,grok
 ```
 
 运行后自动输出：

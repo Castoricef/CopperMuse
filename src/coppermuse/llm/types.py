@@ -9,7 +9,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from silkforge.config import ProviderName, TaskRole
+from coppermuse.config import ProviderName, TaskRole
 
 MessageRole = Literal["system", "user", "assistant", "tool"]
 
@@ -95,7 +95,7 @@ class ProviderCapabilities(BaseModel):
 
 
 class LLMResponse(BaseModel):
-    """Unified response returned by all SilkForge model providers."""
+    """Unified response returned by all CopperMuse model providers."""
 
     provider: ProviderName
     model: str

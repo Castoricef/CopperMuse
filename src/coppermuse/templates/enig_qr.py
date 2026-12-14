@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from pydantic import BaseModel, Field
 
-from silkforge.vision.vectorizer import PolygonWithHoles
+from coppermuse.vision.vectorizer import PolygonWithHoles
 
 ECCLevel = Literal["L", "M", "Q", "H"]
 QRPolarity = Literal["enig_on_white", "enig_on_dark"]

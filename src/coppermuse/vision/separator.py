@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageOps
 from pydantic import BaseModel, Field
 from scipy import ndimage
 
-from silkforge.vision.dfm import (
+from coppermuse.vision.dfm import (
     DFMReport,
     JLCPCBProcessRules,
     KeepoutZone,
@@ -19,7 +19,7 @@ from silkforge.vision.dfm import (
     check_side_dfm,
     merge_dfm_reports,
 )
-from silkforge.vision.vectorizer import (
+from coppermuse.vision.vectorizer import (
     Point2D,
     PolygonWithHoles,
     extract_shaped_outline,

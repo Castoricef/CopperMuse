@@ -79,7 +79,7 @@ def generate_nfc_badge_back(width_px: int = 1011, height_px: int = 638) -> Image
     navy = (26, 46, 82)
     # Subtle porcelain-white technical border lines (non-gold silkscreen accents)
     draw.rounded_rectangle([54, 44, width_px - 54, height_px - 44], radius=24, outline=teal, width=6)
-    draw.text((88, 62), "SILKFORGE NFC 13.56MHz // ST25DV04KC", fill=navy)
+    draw.text((88, 62), "COPPERMUSE NFC 13.56MHz // ST25DV04KC", fill=navy)
     draw.text((88, height_px - 82), "RF KEEPOUT: 0% DECORATIVE COPPER", fill=teal)
     return img
 

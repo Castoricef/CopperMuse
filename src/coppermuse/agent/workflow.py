@@ -1,4 +1,4 @@
-"""SilkForgeAgent: Multimodal planning, DFM/ERC/CLI verification, and visual self-healing loop."""
+"""CopperMuseAgent: Multimodal planning, DFM/ERC/CLI verification, and visual self-healing loop."""
 
 from __future__ import annotations
 
@@ -11,12 +11,12 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-from silkforge.agent.prompts import (
+from coppermuse.agent.prompts import (
     CRITIC_SYSTEM_PROMPT,
     PLANNER_SYSTEM_PROMPT,
     REPAIR_SYSTEM_PROMPT,
 )
-from silkforge.agent.schemas import (
+from coppermuse.agent.schemas import (
     AgentRunResult,
     ArtworkProfile,
     IterationRecord,
@@ -24,16 +24,16 @@ from silkforge.agent.schemas import (
     PlanPatch,
     VisualCritique,
 )
-from silkforge.config import ProviderName, SilkForgeSettings
-from silkforge.eda import (
+from coppermuse.config import ProviderName, CopperMuseSettings
+from coppermuse.eda import (
     BuildProjectArtifacts,
     EasyEDACliBridge,
     apply_enig_qr_to_card,
     build_art_eprj3_project,
 )
-from silkforge.llm import ImageInput, LLMMessage, ModelRouter
-from silkforge.templates import ENIGQRConfig, NFCGlowConfig, synthesize_nfc_glow_circuit
-from silkforge.vision import (
+from coppermuse.llm import ImageInput, LLMMessage, ModelRouter
+from coppermuse.templates import ENIGQRConfig, NFCGlowConfig, synthesize_nfc_glow_circuit
+from coppermuse.vision import (
     DFMReport,
     JLCPCBProcessRules,
     KeepoutZone,
@@ -113,21 +113,21 @@ def _apply_plan_patch(plan: PCBDesignPlan, patch: PlanPatch) -> PCBDesignPlan:
         return repaired
 
 
-class SilkForgeAgent:
+class CopperMuseAgent:
     """Autonomous multimodal PCB design, verification, and self-healing Agent."""
 
     def __init__(
         self,
         router: ModelRouter | None = None,
         *,
-        settings: SilkForgeSettings | None = None,
+        settings: CopperMuseSettings | None = None,
         eda_bridge: EasyEDACliBridge | None = None,
         planner_provider: ProviderName | None = None,
         reasoning_provider: ProviderName | None = None,
         critic_provider: ProviderName | None = None,
         rules: JLCPCBProcessRules | None = None,
     ) -> None:
-        self.settings = settings or (router.settings if router is not None else SilkForgeSettings())
+        self.settings = settings or (router.settings if router is not None else CopperMuseSettings())
         self.router = router or ModelRouter(self.settings)
         self.eda_bridge = eda_bridge or EasyEDACliBridge(
             cli_bin=self.settings.lceda_cli_bin,
@@ -267,7 +267,7 @@ class SilkForgeAgent:
         # If NFC glow is enabled but `enforce_nfc_keepout` was intentionally disabled (fault injection),
         # re-run DFM audit against the mandatory keepout so `COPPER_IN_KEEPOUT` is properly raised!
         if nfc_circuit is not None and not plan.enforce_nfc_keepout:
-            from silkforge.vision.dfm import SideLayerMasks, check_side_dfm, merge_dfm_reports
+            from coppermuse.vision.dfm import SideLayerMasks, check_side_dfm, merge_dfm_reports
 
             audit_keepouts = [nfc_circuit.keepout_zone]
             top_silk_bool = np.asarray(separated.top.color_silk_rgba, dtype=np.uint8)[..., 3] > 20

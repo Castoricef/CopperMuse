@@ -1,4 +1,4 @@
-# SilkForge 目标验收表
+# CopperMuse 目标验收表
 
 > 对应「AI 驱动硬件开发 · 工具生态热身赛（AI Agent 赛道）」量化验证清单
 

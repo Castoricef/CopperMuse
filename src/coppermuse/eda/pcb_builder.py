@@ -9,18 +9,18 @@ from typing import Any
 import numpy as np
 from pydantic import BaseModel, Field
 
-from silkforge.eda.eprj3 import Eprj3Project, LogDocument, mm_to_mil
-from silkforge.templates.enig_qr import (
+from coppermuse.eda.eprj3 import Eprj3Project, LogDocument, mm_to_mil
+from coppermuse.templates.enig_qr import (
     ENIGQRConfig,
     ENIGQRPlacement,
     generate_enig_qr_placement,
     stamp_enig_qr_onto_layers,
 )
-from silkforge.templates.nfc_glow import NFCGlowCircuit, inject_nfc_circuit_into_eprj3
-from silkforge.vision.dfm import JLCPCBProcessRules, KeepoutZone, SideLayerMasks, check_side_dfm, merge_dfm_reports
-from silkforge.vision.preview import save_preview_bundle
-from silkforge.vision.separator import SeparatedCardResult, SeparatedSide
-from silkforge.vision.vectorizer import Point2D, PolygonWithHoles, mask_to_shapes_mm
+from coppermuse.templates.nfc_glow import NFCGlowCircuit, inject_nfc_circuit_into_eprj3
+from coppermuse.vision.dfm import JLCPCBProcessRules, KeepoutZone, SideLayerMasks, check_side_dfm, merge_dfm_reports
+from coppermuse.vision.preview import save_preview_bundle
+from coppermuse.vision.separator import SeparatedCardResult, SeparatedSide
+from coppermuse.vision.vectorizer import Point2D, PolygonWithHoles, mask_to_shapes_mm
 
 LAYER_IDS: dict[str, int] = {
     "TopLayer": 1,

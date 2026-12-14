@@ -133,7 +133,7 @@ class LogDocument:
         head_payload: dict[str, Any] = {
             "docType": doc_type,
             "formatVersion": "3.0",
-            "generator": "silkforge-agent",
+            "generator": "coppermuse",
         }
         if extra_head:
             head_payload.update(extra_head)

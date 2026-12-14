@@ -1,13 +1,13 @@
 """EasyEDA Pro CLI / MCP bridge, `.eprj3` project parser/writer, and PCB art builder."""
 
-from silkforge.eda.cli_bridge import (
+from coppermuse.eda.cli_bridge import (
     CommandResult,
     DoctorResult,
     EasyEDACliBridge,
     InvokeResult,
     SessionInfo,
 )
-from silkforge.eda.eprj3 import (
+from coppermuse.eda.eprj3 import (
     MM_PER_MIL,
     STANDARD_2L_LAYERS,
     DocumentSummary,
@@ -19,7 +19,7 @@ from silkforge.eda.eprj3 import (
     mil_to_mm,
     mm_to_mil,
 )
-from silkforge.eda.pcb_builder import (
+from coppermuse.eda.pcb_builder import (
     LAYER_IDS,
     BuildProjectArtifacts,
     apply_enig_qr_to_card,

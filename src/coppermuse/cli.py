@@ -1,4 +1,4 @@
-"""Command-line interface for SilkForge diagnostics, LLM checks, and `.eprj3` inspection."""
+"""Command-line interface for CopperMuse diagnostics, LLM checks, and `.eprj3` inspection."""
 
 from __future__ import annotations
 
@@ -8,18 +8,18 @@ import sys
 from pathlib import Path
 from typing import Any, Sequence
 
-from silkforge import __version__
-from silkforge.agent import SilkForgeAgent
-from silkforge.config import ProviderName, SilkForgeSettings
-from silkforge.eda import (
+from coppermuse import __version__
+from coppermuse.agent import CopperMuseAgent
+from coppermuse.config import ProviderName, CopperMuseSettings
+from coppermuse.eda import (
     EasyEDACliBridge,
     Eprj3Project,
     apply_enig_qr_to_card,
     build_art_eprj3_project,
 )
-from silkforge.llm import LLMMessage, ModelRouter
-from silkforge.templates import ENIGQRConfig, NFCGlowConfig, synthesize_nfc_glow_circuit
-from silkforge.vision import LayerSeparationConfig, separate_card_layers
+from coppermuse.llm import LLMMessage, ModelRouter
+from coppermuse.templates import ENIGQRConfig, NFCGlowConfig, synthesize_nfc_glow_circuit
+from coppermuse.vision import LayerSeparationConfig, separate_card_layers
 
 
 def _print_json(data: Any) -> None:
@@ -27,7 +27,7 @@ def _print_json(data: Any) -> None:
 
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
-    settings = SilkForgeSettings()
+    settings = CopperMuseSettings()
     router = ModelRouter(settings)
     llm_health = [h.model_dump() for h in router.healthcheck_all(live=bool(args.live_llm))]
 
@@ -38,7 +38,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     eda_doctor = eda_bridge.doctor()
 
     report = {
-        "silkforge_version": __version__,
+        "coppermuse_version": __version__,
         "python": sys.version.split()[0],
         "routing": {
             "vision": settings.resolve_role_provider("vision"),
@@ -56,7 +56,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         _print_json(report)
         return 0
 
-    print(f"SilkForge v{__version__} Environment Doctor (Python {report['python']})")
+    print(f"CopperMuse v{__version__} Environment Doctor (Python {report['python']})")
     print("-" * 64)
     print("Role Routing:")
     for role, provider in report["routing"].items():
@@ -82,7 +82,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def _cmd_llm_test(args: argparse.Namespace) -> int:
-    settings = SilkForgeSettings()
+    settings = CopperMuseSettings()
     router = ModelRouter(settings)
     provider: ProviderName = args.provider
     response = router.complete(
@@ -178,7 +178,7 @@ def _cmd_build_card(args: argparse.Namespace) -> int:
         _print_json(payload)
     else:
         verdict = "PASS" if artifacts.dfm_passed else f"FAIL ({artifacts.error_count} errors)"
-        print(f"Built SilkForge `.eprj3` project '{args.name}' -> {artifacts.project_dir}")
+        print(f"Built CopperMuse `.eprj3` project '{args.name}' -> {artifacts.project_dir}")
         print(f"  DFM Preflight : {verdict} (warnings={artifacts.warning_count})")
         print(f"  PCB Primitives: {artifacts.pcb_record_counts}")
         print(f"  Top Preview   : {artifacts.top_assets.get('preview')}")
@@ -306,9 +306,9 @@ def _cmd_build_qr_card(args: argparse.Namespace) -> int:
 
 
 def _cmd_create(args: argparse.Namespace) -> int:
-    settings = SilkForgeSettings()
+    settings = CopperMuseSettings()
     router = ModelRouter(settings)
-    agent = SilkForgeAgent(
+    agent = CopperMuseAgent(
         router=router,
         settings=settings,
         planner_provider=args.planner_provider,
@@ -330,7 +330,7 @@ def _cmd_create(args: argparse.Namespace) -> int:
         _print_json(result.model_dump())
     else:
         status = "CONVERGED (PASS)" if result.success else "INCOMPLETE"
-        print(f"SilkForge Agent [{status}] in {result.iterations_used}/{result.max_iterations} iteration(s)")
+        print(f"CopperMuse Agent [{status}] in {result.iterations_used}/{result.max_iterations} iteration(s)")
         print(f"  Project Dir : {result.artifacts.project_dir}")
         print(f"  Archetype   : {result.final_plan.archetype}")
         print(f"  DFM / ERC   : DFM={'PASS' if result.artifacts.dfm_passed else 'FAIL'} | ERC={result.artifacts.erc_passed}")
@@ -347,7 +347,7 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     if not bench_script.is_file():
         raise FileNotFoundError(f"Benchmark script not found at {bench_script}")
 
-    spec = importlib.util.spec_from_file_location("silkforge_eval_benchmark", bench_script)
+    spec = importlib.util.spec_from_file_location("coppermuse_eval_benchmark", bench_script)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod
@@ -372,10 +372,10 @@ def _cmd_eval(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="silkforge",
-        description="SilkForge: Multimodal color-silkscreen & ENIG PCB creation Agent CLI",
+        prog="coppermuse",
+        description="CopperMuse: Multimodal color-silkscreen & ENIG PCB creation Agent CLI",
     )
-    parser.add_argument("--version", action="version", version=f"silkforge {__version__}")
+    parser.add_argument("--version", action="version", version=f"coppermuse {__version__}")
 
     subparsers = parser.add_subparsers(dest="command", required=True)
 

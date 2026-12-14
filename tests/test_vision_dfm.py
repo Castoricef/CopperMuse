@@ -12,9 +12,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-from silkforge.cli import main as cli_main
-from silkforge.eda import Eprj3Project, build_art_eprj3_project
-from silkforge.vision import (
+from coppermuse.cli import main as cli_main
+from coppermuse.eda import Eprj3Project, build_art_eprj3_project
+from coppermuse.vision import (
     JLCPCBProcessRules,
     KeepoutZone,
     LayerSeparationConfig,

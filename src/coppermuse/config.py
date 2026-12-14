@@ -1,4 +1,4 @@
-"""Application settings and provider configuration for SilkForge."""
+"""Application settings and provider configuration for CopperMuse."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ ProviderName = Literal["gemini", "deepseek", "openai", "grok"]
 TaskRole = Literal["vision", "reasoning", "critic"]
 
 
-class SilkForgeSettings(BaseSettings):
+class CopperMuseSettings(BaseSettings):
     """Centralized configuration loaded from environment variables and `.env`."""
 
     model_config = SettingsConfigDict(
@@ -25,15 +25,15 @@ class SilkForgeSettings(BaseSettings):
     # Role-based model routing
     vision_provider: ProviderName = Field(
         default="gemini",
-        alias="SILKFORGE_VISION_PROVIDER",
+        alias="COPPERMUSE_VISION_PROVIDER",
     )
     reasoning_provider: ProviderName = Field(
         default="deepseek",
-        alias="SILKFORGE_REASONING_PROVIDER",
+        alias="COPPERMUSE_REASONING_PROVIDER",
     )
     critic_provider: ProviderName | None = Field(
         default=None,
-        alias="SILKFORGE_CRITIC_PROVIDER",
+        alias="COPPERMUSE_CRITIC_PROVIDER",
     )
 
     # Google Gemini
@@ -73,7 +73,7 @@ class SilkForgeSettings(BaseSettings):
     lceda_timeout_ms: int = Field(default=60000, alias="LCEDA_TIMEOUT_MS")
 
     # Runtime workspace output directory
-    output_dir: Path = Field(default=Path("outputs"), alias="SILKFORGE_OUTPUT_DIR")
+    output_dir: Path = Field(default=Path("outputs"), alias="COPPERMUSE_OUTPUT_DIR")
 
     def get_api_key(self, provider: ProviderName) -> str:
         """Return raw API key for the requested provider."""

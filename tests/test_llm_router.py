@@ -8,8 +8,8 @@ import unittest
 import httpx
 from pydantic import BaseModel
 
-from silkforge.config import SilkForgeSettings
-from silkforge.llm import (
+from coppermuse.config import CopperMuseSettings
+from coppermuse.llm import (
     CapabilityMismatchError,
     GeminiProvider,
     ImageInput,
@@ -96,10 +96,10 @@ class TestMultiModelAdapters(unittest.TestCase):
         self.assertEqual(extract_json_payload('Result: {"ok": true} done.'), {"ok": True})
 
     def test_settings_masking_and_role_resolution(self) -> None:
-        settings = SilkForgeSettings(
+        settings = CopperMuseSettings(
             _env_file=None,
-            SILKFORGE_VISION_PROVIDER="grok",
-            SILKFORGE_REASONING_PROVIDER="deepseek",
+            COPPERMUSE_VISION_PROVIDER="grok",
+            COPPERMUSE_REASONING_PROVIDER="deepseek",
             GEMINI_API_KEY="AIzaSySecretKeyValue1234",
             DEEPSEEK_API_KEY="sk-deepseek-secret-9999",
         )
@@ -167,10 +167,10 @@ class TestMultiModelAdapters(unittest.TestCase):
             provider.complete([LLMMessage(role="user", content="hello")])
 
     def test_router_switches_all_four_providers_and_collects_telemetry(self) -> None:
-        settings = SilkForgeSettings(
+        settings = CopperMuseSettings(
             _env_file=None,
-            SILKFORGE_VISION_PROVIDER="gemini",
-            SILKFORGE_REASONING_PROVIDER="deepseek",
+            COPPERMUSE_VISION_PROVIDER="gemini",
+            COPPERMUSE_REASONING_PROVIDER="deepseek",
             GEMINI_API_KEY="k-gem",
             DEEPSEEK_API_KEY="k-ds",
             OPENAI_API_KEY="k-oai",

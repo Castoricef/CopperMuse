@@ -7,19 +7,19 @@
 ## 一键复现步骤
 
 ```powershell
-# 方式 A：运行案例 3 完整脚本（默认编码 https://oshwhub.com/silkforge）
+# 方式 A：运行案例 3 完整脚本（默认编码 https://oshwhub.com/coppermuse）
 .venv\Scripts\python.exe examples\03_shaped_qr_card\run_example.py
 
-# 方式 B：通过 SilkForge CLI 为任意异形图 + 自定义链接生成沉金二维码名片
-.venv\Scripts\silkforge.exe build-qr-card `
+# 方式 B：通过 CopperMuse CLI 为任意异形图 + 自定义链接生成沉金二维码名片
+.venv\Scripts\coppermuse.exe build-qr-card `
   --front examples\03_shaped_qr_card\assets\shield_front.png `
   --back examples\03_shaped_qr_card\assets\shield_back.png `
-  --url "https://oshwhub.com/silkforge" `
+  --url "https://oshwhub.com/coppermuse" `
   --out outputs\03_shaped_qr_card\MakerCrestQR.eprj3 `
   --name MakerCrestQR
 
 # 检查生成的 .eprj3 工程结构
-.venv\Scripts\silkforge.exe eprj3 inspect outputs\03_shaped_qr_card\MakerCrestQR.eprj3
+.venv\Scripts\coppermuse.exe eprj3 inspect outputs\03_shaped_qr_card\MakerCrestQR.eprj3
 ```
 
 ## 预期产出物

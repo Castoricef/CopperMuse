@@ -7,12 +7,12 @@ from pathlib import Path
 
 from generate_shaped_art import ensure_shaped_artwork
 
-from silkforge.eda import Eprj3Project, apply_enig_qr_to_card, build_art_eprj3_project
-from silkforge.templates import ENIGQRConfig
-from silkforge.vision import LayerSeparationConfig, separate_card_layers
+from coppermuse.eda import Eprj3Project, apply_enig_qr_to_card, build_art_eprj3_project
+from coppermuse.templates import ENIGQRConfig
+from coppermuse.vision import LayerSeparationConfig, separate_card_layers
 
 
-def run(payload_url: str = "https://oshwhub.com/silkforge") -> Path:
+def run(payload_url: str = "https://oshwhub.com/coppermuse") -> Path:
     example_dir = Path(__file__).resolve().parent
     repo_root = example_dir.parents[1]
     assets_dir = example_dir / "assets"

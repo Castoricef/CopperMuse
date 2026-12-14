@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from silkforge.eda import Eprj3Project, LogDocument, LogRecord, mil_to_mm, mm_to_mil
+from coppermuse.eda import Eprj3Project, LogDocument, LogRecord, mil_to_mm, mm_to_mil
 
 
 class TestEprj3LogFormat(unittest.TestCase):

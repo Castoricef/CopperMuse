@@ -1,4 +1,4 @@
-"""Abstract base class and shared helpers for SilkForge LLM providers."""
+"""Abstract base class and shared helpers for CopperMuse LLM providers."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
-from silkforge.config import ProviderName
-from silkforge.llm.types import (
+from coppermuse.config import ProviderName
+from coppermuse.llm.types import (
     LLMMessage,
     LLMResponse,
     ProviderCapabilities,

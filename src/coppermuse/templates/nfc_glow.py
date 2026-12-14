@@ -21,8 +21,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from silkforge.eda.eprj3 import Eprj3Project, LogDocument, mm_to_mil
-from silkforge.vision.dfm import KeepoutZone
+from coppermuse.eda.eprj3 import Eprj3Project, LogDocument, mm_to_mil
+from coppermuse.vision.dfm import KeepoutZone
 
 MU_0 = 4.0 * math.pi * 1e-7  # H/m
 TARGET_NFC_FREQ_MHZ = 13.56

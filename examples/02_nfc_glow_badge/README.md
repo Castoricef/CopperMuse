@@ -10,15 +10,15 @@
 # 方式 A：运行案例 2 完整脚本
 .venv\Scripts\python.exe examples\02_nfc_glow_badge\run_example.py
 
-# 方式 B：通过 SilkForge CLI 构建自定义 NFC 发光徽章
-.venv\Scripts\silkforge.exe build-nfc `
+# 方式 B：通过 CopperMuse CLI 构建自定义 NFC 发光徽章
+.venv\Scripts\coppermuse.exe build-nfc `
   --front examples\02_nfc_glow_badge\assets\badge_front.png `
   --back examples\02_nfc_glow_badge\assets\badge_back.png `
   --out outputs\02_nfc_glow_badge\FireflyNFCBadge.eprj3 `
   --name FireflyNFCBadge
 
 # 检查生成的 .eprj3 工程结构（含 COMPONENT / TRACK / VIA / KEEPOUT / NET）
-.venv\Scripts\silkforge.exe eprj3 inspect outputs\02_nfc_glow_badge\FireflyNFCBadge.eprj3
+.venv\Scripts\coppermuse.exe eprj3 inspect outputs\02_nfc_glow_badge\FireflyNFCBadge.eprj3
 ```
 
 ## 预期产出物

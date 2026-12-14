@@ -1,6 +1,6 @@
 {
   "mode": "dry-run",
-  "generated_at": "2026-12-14 00:43:43",
+  "generated_at": "2026-12-14 09:22:22",
   "dpi": 160,
   "summaries": [
     {
@@ -12,7 +12,7 @@
       "pass_rate_pct": 100.0,
       "fault_heal_passed": true,
       "avg_iterations": 1.25,
-      "avg_latency_ms": 2422.3,
+      "avg_latency_ms": 2314.4,
       "total_tokens": 4680,
       "outcomes": [
         {
@@ -24,7 +24,7 @@
           "erc_passed": null,
           "iterations_used": 1,
           "self_healed": false,
-          "elapsed_ms": 2743.9,
+          "elapsed_ms": 2570.6,
           "total_tokens": 1170,
           "error": null
         },
@@ -37,7 +37,7 @@
           "erc_passed": true,
           "iterations_used": 1,
           "self_healed": false,
-          "elapsed_ms": 2035.2,
+          "elapsed_ms": 1852.4,
           "total_tokens": 1170,
           "error": null
         },
@@ -50,7 +50,7 @@
           "erc_passed": null,
           "iterations_used": 1,
           "self_healed": false,
-          "elapsed_ms": 2889.2,
+          "elapsed_ms": 2660.8,
           "total_tokens": 1170,
           "error": null
         },
@@ -63,7 +63,7 @@
           "erc_passed": true,
           "iterations_used": 2,
           "self_healed": true,
-          "elapsed_ms": 2020.9,
+          "elapsed_ms": 2173.7,
           "total_tokens": 1170,
           "error": null
         }
@@ -78,7 +78,7 @@
       "pass_rate_pct": 100.0,
       "fault_heal_passed": true,
       "avg_iterations": 1.25,
-      "avg_latency_ms": 1504.3,
+      "avg_latency_ms": 1877.5,
       "total_tokens": 4000,
       "outcomes": [
         {
@@ -90,7 +90,7 @@
           "erc_passed": null,
           "iterations_used": 1,
           "self_healed": false,
-          "elapsed_ms": 1392.6,
+          "elapsed_ms": 2111.6,
           "total_tokens": 1000,
           "error": null
         },
@@ -103,7 +103,7 @@
           "erc_passed": true,
           "iterations_used": 1,
           "self_healed": false,
-          "elapsed_ms": 952.2,
+          "elapsed_ms": 1232.0,
           "total_tokens": 1000,
           "error": null
         },
@@ -116,7 +116,7 @@
           "erc_passed": null,
           "iterations_used": 1,
           "self_healed": false,
-          "elapsed_ms": 1921.7,
+          "elapsed_ms": 2118.0,
           "total_tokens": 1000,
           "error": null
         },
@@ -129,7 +129,7 @@
           "erc_passed": true,
           "iterations_used": 2,
           "self_healed": true,
-          "elapsed_ms": 1750.9,
+          "elapsed_ms": 2048.3,
           "total_tokens": 1000,
           "error": null
         }
@@ -144,7 +144,7 @@
       "pass_rate_pct": 100.0,
       "fault_heal_passed": true,
       "avg_iterations": 1.25,
-      "avg_latency_ms": 2055.5,
+      "avg_latency_ms": 2301.2,
       "total_tokens": 4520,
       "outcomes": [
         {
@@ -156,7 +156,7 @@
           "erc_passed": null,
           "iterations_used": 1,
           "self_healed": false,
-          "elapsed_ms": 2168.4,
+          "elapsed_ms": 2452.2,
           "total_tokens": 1130,
           "error": null
         },
@@ -169,7 +169,7 @@
           "erc_passed": true,
           "iterations_used": 1,
           "self_healed": false,
-          "elapsed_ms": 1684.5,
+          "elapsed_ms": 1644.5,
           "total_tokens": 1130,
           "error": null
         },
@@ -182,7 +182,7 @@
           "erc_passed": null,
           "iterations_used": 1,
           "self_healed": false,
-          "elapsed_ms": 2483.8,
+          "elapsed_ms": 2422.9,
           "total_tokens": 1130,
           "error": null
         },
@@ -195,7 +195,7 @@
           "erc_passed": true,
           "iterations_used": 2,
           "self_healed": true,
-          "elapsed_ms": 1885.4,
+          "elapsed_ms": 2685.3,
           "total_tokens": 1130,
           "error": null
         }
@@ -210,7 +210,7 @@
       "pass_rate_pct": 100.0,
       "fault_heal_passed": true,
       "avg_iterations": 1.25,
-      "avg_latency_ms": 2079.3,
+      "avg_latency_ms": 2188.3,
       "total_tokens": 4720,
       "outcomes": [
         {
@@ -222,7 +222,7 @@
           "erc_passed": null,
           "iterations_used": 1,
           "self_healed": false,
-          "elapsed_ms": 2130.3,
+          "elapsed_ms": 2690.4,
           "total_tokens": 1180,
           "error": null
         },
@@ -235,7 +235,7 @@
           "erc_passed": true,
           "iterations_used": 1,
           "self_healed": false,
-          "elapsed_ms": 1702.9,
+          "elapsed_ms": 1675.8,
           "total_tokens": 1180,
           "error": null
         },
@@ -248,7 +248,7 @@
           "erc_passed": null,
           "iterations_used": 1,
           "self_healed": false,
-          "elapsed_ms": 2544.1,
+          "elapsed_ms": 2490.4,
           "total_tokens": 1180,
           "error": null
         },
@@ -261,7 +261,7 @@
           "erc_passed": true,
           "iterations_used": 2,
           "self_healed": true,
-          "elapsed_ms": 1939.8,
+          "elapsed_ms": 1896.8,
           "total_tokens": 1180,
           "error": null
         }

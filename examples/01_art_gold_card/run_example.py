@@ -7,8 +7,8 @@ from pathlib import Path
 
 from generate_sample_art import ensure_sample_artwork
 
-from silkforge.eda import Eprj3Project, build_art_eprj3_project
-from silkforge.vision import LayerSeparationConfig, separate_card_layers
+from coppermuse.eda import Eprj3Project, build_art_eprj3_project
+from coppermuse.vision import LayerSeparationConfig, separate_card_layers
 
 
 def run() -> Path:

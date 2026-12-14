@@ -1,1 +1,1 @@
-"""Unit and end-to-end regression tests for SilkForge."""
+"""Unit and end-to-end regression tests for CopperMuse."""

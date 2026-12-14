@@ -1,10 +1,10 @@
-# SilkForge — 面向彩色丝印与沉金工艺的多模态功能性 PCB 创作 Agent
+# CopperMuse — 面向彩色丝印与沉金工艺的多模态功能性 PCB 创作 Agent
 
 > 嘉立创 EDA × OSHWHub「AI 驱动硬件开发 · 工具生态热身赛」（AI Agent 赛道）参赛项目
 
 ## 项目简介
 
-**SilkForge** 以 **嘉立创 EDA 专业版 CLI（MCP 服务）** 与 **`.eprj3` 纯文本工程格式** 为底座，构建统一的多模型接入与路由层，适配 **Gemini、DeepSeek、OpenAI（GPT 系列）与 Grok** 四大主流大模型，实现从「参考图 + 自然语言需求」到「符合嘉立创彩印/沉金工艺规范、可直接打样的功能性 PCB 工程」的端到端自动化生成。
+**CopperMuse** 以 **嘉立创 EDA 专业版 CLI（MCP 服务）** 与 **`.eprj3` 纯文本工程格式** 为底座，构建统一的多模型接入与路由层，适配 **Gemini、DeepSeek、OpenAI（GPT 系列）与 Grok** 四大主流大模型，实现从「参考图 + 自然语言需求」到「符合嘉立创彩印/沉金工艺规范、可直接打样的功能性 PCB 工程」的端到端自动化生成。
 
 ## 核心工作流闭环
 
@@ -30,9 +30,9 @@ flowchart LR
 ## 目录结构
 
 ```text
-silkforge-agent/
+CopperMuse/
 ├── docs/                   # 架构设计、目标验收表（ACCEPTANCE_CRITERIA.md）
-├── src/silkforge/
+├── src/coppermuse/
 │   ├── llm/                # 统一多模型适配层（Gemini / DeepSeek / OpenAI / Grok）
 │   ├── agent/              # 规划、反思自检与闭环编排
 │   ├── eda/                # lceda-pro CLI / MCP 桥接与 .eprj3 读写
@@ -57,11 +57,11 @@ python -m venv .venv --system-site-packages
 .venv\Scripts\python.exe -m pip install --no-build-isolation --no-deps -e .
 
 # 3. 环境自检（检查四模型配置、节点路由与 lceda-pro CLI/MCP 连通状态）
-.venv\Scripts\silkforge.exe doctor
+.venv\Scripts\coppermuse.exe doctor
 
 # 4. 离线验证 `.eprj3` 工程创建与结构解析
-.venv\Scripts\silkforge.exe eprj3 init outputs\demo_card.eprj3 --name DemoCard
-.venv\Scripts\silkforge.exe eprj3 inspect outputs\demo_card.eprj3
+.venv\Scripts\coppermuse.exe eprj3 init outputs\demo_card.eprj3 --name DemoCard
+.venv\Scripts\coppermuse.exe eprj3 inspect outputs\demo_card.eprj3
 
 # 5. 一键复现全部 3 个标准测试案例（输出 .eprj3 + DFM/ERC 报告 + BOM/CPL + 2D 质检图）
 .venv\Scripts\python.exe examples\01_art_gold_card\run_example.py
@@ -69,7 +69,7 @@ python -m venv .venv --system-site-packages
 .venv\Scripts\python.exe examples\03_shaped_qr_card\run_example.py
 
 # 6. 运行多模态 AI Agent 双闭环创作（规划 -> 分层合成 -> DFM/ERC/CLI 校验 + 视觉自检 -> 自主修复）
-.venv\Scripts\silkforge.exe create `
+.venv\Scripts\coppermuse.exe create `
   --front examples\02_nfc_glow_badge\assets\badge_front.png `
   --back examples\02_nfc_glow_badge\assets\badge_back.png `
   --prompt "制作 85.6x54mm NFC 13.56MHz 感应发光徽章，白油沉金彩印并强制开启电磁净空区" `
