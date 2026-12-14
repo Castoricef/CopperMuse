@@ -16,19 +16,22 @@
 .venv\Scripts\coppermuse.exe build-card `
   --front examples\01_art_gold_card\assets\sample_front.png `
   --back examples\01_art_gold_card\assets\sample_back.png `
-  --out outputs\01_art_gold_card\CelestialFirefly.eprj3 `
+  --out outputs\01_art_gold_card\CelestialFirefly `
   --name CelestialFirefly
 
-# 检查生成的 .eprj3 工程结构与图元数量
-.venv\Scripts\coppermuse.exe eprj3 inspect outputs\01_art_gold_card\CelestialFirefly.eprj3
+# 检查生成的 .eprj3 工程结构、官方格式校验与真机 DRC + 彩印 Gerber 导出
+.venv\Scripts\coppermuse.exe eprj3 inspect outputs\01_art_gold_card\CelestialFirefly
+.venv\Scripts\coppermuse.exe eprj3 validate outputs\01_art_gold_card\CelestialFirefly
+.venv\Scripts\coppermuse.exe eda-verify outputs\01_art_gold_card\CelestialFirefly --export-gerber outputs\01_art_gold_card\Gerber_CelestialFirefly.zip
 ```
 
 ## 预期产出物
 
-运行完成后将在 `outputs/01_art_gold_card/CelestialFirefly.eprj3/` 生成：
+运行完成后将在 `outputs/01_art_gold_card/CelestialFirefly/` 生成：
 
-* `project.json` & `CelestialFirefly.eprj3`（V3 工程索引与工艺元数据）
-* `pcb/PCB1.epcb2`（含圆角 `BoardOutLine`、正反面 `TopColorSilkLayer`/`BottomColorSilkLayer` 图像记录，以及成对写入的 `TopLayer`/`TopSolderMaskLayer`、`BottomLayer`/`BottomSolderMaskLayer` 含镂空孔洞 `POLY` 矢量沉金图元）
+* `CelestialFirefly.eprj3` & `project.json`（JLCEDA Pro V4.1.128 文件夹工程清单与工艺元数据）
+* `pcb/PCB1.epcb2`（含圆角 `BOARD`/`LINE` 板框、正反面 `OBJ` 彩色丝印图像记录，以及成对写入 `TopLayer(1)`/`TopSolderMaskLayer(5)`、`BottomLayer(2)`/`BottomSolderMaskLayer(6)` 的含镂空孔洞 `FILL` 矢量沉金图元）
 * `dfm_report.json`（量化 DFM 预检报告，`passed: true`、`error_count: 0`）
 * `assets/preview_top.png`、`assets/preview_bottom.png`（双面 2D 沉金彩印仿真预览）
 * `assets/inspection_sheet_top.png`、`assets/inspection_sheet_bottom.png`（2×2 工程分色与矢量质检图）
+* `../Gerber_CelestialFirefly.zip`（真机导出的嘉立创彩色丝印 Gerber，含 `.FCTS`/`.FCBS`/`.FCBO` 及各铜皮/阻焊/板框层）

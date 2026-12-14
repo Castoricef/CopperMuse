@@ -74,6 +74,12 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     print(f"  - binary    : {eda_doctor.binary_path or '(not found)'}")
     if eda_doctor.version:
         print(f"  - version   : {eda_doctor.version}")
+    if eda_doctor.endpoint:
+        print(f"  - endpoint  : {eda_doctor.endpoint}")
+    if eda_doctor.run_mode:
+        print(f"  - run_mode  : {eda_doctor.run_mode}")
+    if eda_doctor.mcp_supported is not None:
+        print(f"  - mcp_ready : {eda_doctor.mcp_supported}")
     print(f"  - mcp_stdio : {' '.join(eda_bridge.mcp_command('stdio'))}")
     print(f"  - detail    : {eda_doctor.message}")
     if eda_doctor.install_hint:
@@ -142,6 +148,68 @@ def _cmd_eprj3_inspect(args: argparse.Namespace) -> int:
                 f"ticket={pcb.max_ticket} counts={pcb.counts_by_type}"
             )
     return 0
+
+
+def _cmd_eprj3_validate(args: argparse.Namespace) -> int:
+    settings = CopperMuseSettings()
+    bridge = EasyEDACliBridge(cli_bin=settings.lceda_cli_bin, timeout_ms=settings.lceda_timeout_ms)
+    root = Path(args.dir)
+    if root.is_file():
+        targets = [root]
+    else:
+        targets = sorted(
+            [
+                *((root / "sch").rglob("*.ecfg") if (root / "sch").is_dir() else []),
+                *((root / "sch").rglob("*.esch*") if (root / "sch").is_dir() else []),
+                *((root / "pcb").rglob("*.epcb*") if (root / "pcb").is_dir() else []),
+            ]
+        )
+    if not targets:
+        raise FileNotFoundError(f"No .eprj3/.esch2/.epcb2 files found under: {root}")
+
+    results = [bridge.format_validate(t, lenient=bool(args.lenient)) for t in targets]
+    all_ok = all(r.ok for r in results)
+    if args.json:
+        _print_json({"ok": all_ok, "files": [r.model_dump() for r in results]})
+    else:
+        for r in results:
+            badge = "PASS" if r.ok else "FAIL"
+            print(
+                f"  [{badge}] {Path(r.file_path).name:<24} "
+                f"errors={r.error_count} warnings={r.warning_count} info={r.info_count}"
+            )
+            if not r.ok:
+                for prob in r.problems[:5]:
+                    print(f"         L{prob.get('fileLine', '?')} {prob.get('code')}: {prob.get('message')}")
+    return 0 if all_ok else 2
+
+
+def _cmd_eda_verify(args: argparse.Namespace) -> int:
+    settings = CopperMuseSettings()
+    bridge = EasyEDACliBridge(cli_bin=settings.lceda_cli_bin, timeout_ms=settings.lceda_timeout_ms)
+    res = bridge.verify_eprj3_live(
+        Path(args.dir),
+        export_gerber_path=Path(args.export_gerber) if args.export_gerber else None,
+        color_silkscreen=not args.no_color_silk,
+    )
+    if args.json:
+        _print_json(res.model_dump())
+    else:
+        print(f"Live JLCEDA Pro Verification: {res.project_dir}")
+        print(f"  Format Validate : {'PASS' if res.format_valid else 'FAIL'} (errors={res.format_errors})")
+        print(
+            f"  Live PCB DRC    : {'PASS' if res.drc_passed else ('FAIL' if res.drc_ran else 'NOT_RUN')} "
+            f"(state={res.drc_state}, violations={res.drc_violation_count})"
+        )
+        if args.export_gerber:
+            print(
+                f"  Gerber Export   : {'OK' if res.gerber_exported else 'FAIL'} "
+                f"({res.gerber_path or '-'}, {res.gerber_size_bytes} bytes)"
+            )
+        if res.error:
+            print(f"  Error           : {res.error}")
+    ok = res.format_valid and bool(res.drc_passed) and (not args.export_gerber or res.gerber_exported)
+    return 0 if ok else 2
 
 
 def _cmd_build_card(args: argparse.Namespace) -> int:
@@ -409,6 +477,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_inspect.add_argument("--json", action="store_true", help="Output structured JSON")
     p_inspect.set_defaults(func=_cmd_eprj3_inspect)
 
+    p_val = eprj3_sub.add_parser(
+        "validate",
+        help="Validate `.eprj3` / `.esch2` / `.epcb2` files with official `lceda-pro format validate`",
+    )
+    p_val.add_argument("dir", help="Path to `.eprj3` project directory or single V3 log file")
+    p_val.add_argument("--lenient", action="store_true", help="Downgrade missing required fields to warnings")
+    p_val.add_argument("--json", action="store_true", help="Output structured JSON")
+    p_val.set_defaults(func=_cmd_eprj3_validate)
+
     p_card = subparsers.add_parser(
         "build-card",
         help="Separate artwork into color-silkscreen + 24K ENIG layers and build an `.eprj3` project",
@@ -524,6 +601,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--out", default="eval/results")
     p_eval.add_argument("--json", action="store_true")
     p_eval.set_defaults(func=_cmd_eval)
+
+    p_verify = subparsers.add_parser(
+        "eda-verify",
+        help="Run live JLCEDA Pro format validate + headless PCB DRC + optional Color Silkscreen Gerber export",
+    )
+    p_verify.add_argument("dir", help="Path to `.eprj3` project folder (folder name matches `<Name>.eprj3`)")
+    p_verify.add_argument("--export-gerber", default=None, help="Optional output path for Gerber .zip archive")
+    p_verify.add_argument("--no-color-silk", action="store_true", help="Export standard Gerber without color silkscreen")
+    p_verify.add_argument("--json", action="store_true")
+    p_verify.set_defaults(func=_cmd_eda_verify)
 
     return parser
 

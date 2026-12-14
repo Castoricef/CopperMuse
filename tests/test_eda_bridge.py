@@ -33,15 +33,51 @@ class TestEasyEDACliBridge(unittest.TestCase):
                 cli_bin=str(fake_bin),
                 runner=lambda cmd, timeout: (
                     0,
-                    json.dumps({"connected": True, "version": "4.1.72", "mcpSupported": True}),
+                    json.dumps(
+                        {
+                            "ok": True,
+                            "value": {
+                                "endpoint": "JLCEDAProTest",
+                                "connected": True,
+                                "bridgeVersion": "4.1.128.eafc08c8",
+                                "versionMatch": True,
+                                "resultChannel": True,
+                            },
+                        }
+                    )
+                    if cmd[1] == "doctor"
+                    else json.dumps({"ok": True, "value": {"mode": "ONLINE"}}),
                     "",
                 ),
             )
             doc_ok = bridge_ok.doctor()
             self.assertTrue(doc_ok.installed)
             self.assertTrue(doc_ok.connected)
-            self.assertEqual(doc_ok.version, "4.1.72")
+            self.assertEqual(doc_ok.version, "4.1.128.eafc08c8")
+            self.assertEqual(doc_ok.run_mode, "ONLINE")
             self.assertTrue(doc_ok.mcp_supported)
+
+            # Test official `format validate` wrapper
+            bridge_val = EasyEDACliBridge(
+                cli_bin=str(fake_bin),
+                runner=lambda cmd, timeout: (
+                    0,
+                    json.dumps(
+                        {
+                            "ok": True,
+                            "value": {
+                                "ok": True,
+                                "summary": {"error": 0, "warning": 0, "info": 1, "byCode": {}},
+                                "problems": [],
+                            },
+                        }
+                    ),
+                    "",
+                ),
+            )
+            fval = bridge_val.format_validate(Path(tmp) / "PCB1.epcb2")
+            self.assertTrue(fval.ok)
+            self.assertEqual(fval.error_count, 0)
 
             bridge_off = EasyEDACliBridge(
                 cli_bin=str(fake_bin),

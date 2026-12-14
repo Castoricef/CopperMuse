@@ -16,7 +16,7 @@ def run() -> Path:
     example_dir = Path(__file__).resolve().parent
     repo_root = example_dir.parents[1]
     assets_dir = example_dir / "assets"
-    out_project_dir = repo_root / "outputs" / "02_nfc_glow_badge" / "FireflyNFCBadge.eprj3"
+    out_project_dir = repo_root / "outputs" / "02_nfc_glow_badge" / "FireflyNFCBadge"
 
     front_path, back_path = ensure_badge_artwork(assets_dir)
 

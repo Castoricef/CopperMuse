@@ -15,13 +15,14 @@ Hardware pinout verified directly against EasyEDA Pro official LCSC library for 
 from __future__ import annotations
 
 import csv
+import json
 import math
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from coppermuse.eda.eprj3 import Eprj3Project, LogDocument, mm_to_mil
+from coppermuse.eda.eprj3 import Eprj3Project, LogDocument, encode_pcb_single_polygon, mm_to_mil
 from coppermuse.vision.dfm import KeepoutZone
 
 MU_0 = 4.0 * math.pi * 1e-7  # H/m
@@ -55,6 +56,20 @@ class TrackSegment(BaseModel):
     x2_mm: float
     y2_mm: float
     width_mm: float = 0.25
+    role: Literal["coil", "route"] = "route"
+
+
+class PadSpec(BaseModel):
+    """SMD copper pad placed on PCB for component soldering and DRC connectivity."""
+
+    designator: str
+    pin_num: str
+    net: str
+    layer: Literal["TopLayer", "BottomLayer"] = "BottomLayer"
+    x_mm: float
+    y_mm: float
+    width_mm: float
+    height_mm: float
 
 
 class ViaSpec(BaseModel):
@@ -127,6 +142,7 @@ class NFCGlowCircuit(BaseModel):
     coil_physics: CoilPhysicsReport
     keepout_zone: KeepoutZone
     components: list[ComponentSpec]
+    pads: list[PadSpec] = Field(default_factory=list)
     tracks: list[TrackSegment]
     vias: list[ViaSpec]
     erc_report: NFCERCReport
@@ -223,6 +239,8 @@ def _generate_rectangular_spiral_tracks(
             inner_bottom = cy + half_h - next_inset
             points.append((right, inner_bottom))
             points.append((cx + lead_gap, inner_bottom))
+            # Short inward stub into open coil center so inner jumper via clears adjacent turn
+            points.append((cx + lead_gap, inner_bottom - 0.8))
 
     tracks: list[TrackSegment] = []
     for p1, p2 in zip(points, points[1:]):
@@ -230,13 +248,14 @@ def _generate_rectangular_spiral_tracks(
             continue
         tracks.append(
             TrackSegment(
-                net="NFC_COIL",
+                net="NFC_LA",
                 layer="BottomLayer",
                 x1_mm=round(p1[0], 4),
                 y1_mm=round(p1[1], 4),
                 x2_mm=round(p2[0], 4),
                 y2_mm=round(p2[1], 4),
                 width_mm=cfg.coil_trace_width_mm,
+                role="coil",
             )
         )
 
@@ -294,7 +313,7 @@ def verify_nfc_circuit_erc(
             )
 
     # 3. Verify coil tracks & return via bridge exist
-    coil_tracks = [t for t in tracks if t.net in ("NFC_COIL", "NFC_LA", "NFC_LB")]
+    coil_tracks = [t for t in tracks if t.role == "coil" or t.net in ("NFC_COIL", "NFC_LA", "NFC_LB")]
     if len(coil_tracks) < 12:
         findings.append(
             ERCFinding(
@@ -366,12 +385,14 @@ def synthesize_nfc_glow_circuit(config: NFCGlowConfig | None = None) -> NFCGlowC
     )
 
     # Place SMD components cleanly outside the bottom edge of the coil aperture
-    comp_y = min(cfg.board_height_mm - 4.5, cfg.coil_center_y_mm + cfg.coil_height_mm / 2.0 + 4.5)
+    coil_bottom = cfg.coil_center_y_mm + cfg.coil_height_mm / 2.0
+    comp_y = min(cfg.board_height_mm - 5.5, coil_bottom + 6.5)
     u1_x = cfg.coil_center_x_mm
-    c2_x = u1_x - 8.5
-    c1_x = u1_x + 8.5
-    r1_x = u1_x + 14.5
-    led_x = cfg.led_x_mm if cfg.led_x_mm is not None else (u1_x + 20.5)
+    c2_x = u1_x - 7.5
+    r2_x = u1_x - 11.5
+    c1_x = u1_x + 7.5
+    r1_x = u1_x + 12.5
+    led_x = cfg.led_x_mm if cfg.led_x_mm is not None else (u1_x + 17.5)
     led_y = cfg.led_y_mm if cfg.led_y_mm is not None else comp_y
 
     tune_cap_catalog: dict[float, tuple[str, str]] = {
@@ -415,7 +436,7 @@ def synthesize_nfc_glow_circuit(config: NFCGlowConfig | None = None) -> NFCGlowC
             footprint="C0603",
             x_mm=round(c1_x, 3),
             y_mm=round(comp_y, 3),
-            rotation_deg=0.0,
+            rotation_deg=90.0,
             layer="BottomLayer",
             pins={"1": "V_EH", "2": "VSS"},
         ),
@@ -427,7 +448,19 @@ def synthesize_nfc_glow_circuit(config: NFCGlowConfig | None = None) -> NFCGlowC
             footprint="C0603",
             x_mm=round(c2_x, 3),
             y_mm=round(comp_y, 3),
-            rotation_deg=0.0,
+            rotation_deg=90.0,
+            layer="BottomLayer",
+            pins={"1": "NFC_LA", "2": "NFC_LB"},
+        ),
+        ComponentSpec(
+            designator="R2",
+            value="0R",
+            mpn="0603WAF0000T5E",
+            lcsc="C21189",
+            footprint="R0603",
+            x_mm=round(r2_x, 3),
+            y_mm=round(comp_y, 3),
+            rotation_deg=90.0,
             layer="BottomLayer",
             pins={"1": "NFC_LA", "2": "NFC_LB"},
         ),
@@ -438,7 +471,7 @@ def synthesize_nfc_glow_circuit(config: NFCGlowConfig | None = None) -> NFCGlowC
             lcsc="C22962",
             footprint="R0603",
             x_mm=round(r1_x, 3),
-            y_mm=round(comp_y, 3),
+            y_mm=round(comp_y - 0.8, 3),
             rotation_deg=0.0,
             layer="BottomLayer",
             pins={"1": "V_EH", "2": "LED_A"},
@@ -451,115 +484,113 @@ def synthesize_nfc_glow_circuit(config: NFCGlowConfig | None = None) -> NFCGlowC
             footprint="LED0603",
             x_mm=round(led_x, 3),
             y_mm=round(led_y, 3),
-            rotation_deg=0.0,
+            rotation_deg=90.0,
             layer="BottomLayer",
             pins={"1": "LED_A", "2": "VSS"},
         ),
     ]
 
-    # Via bridge routes inner coil terminal cleanly over the bottom spiral turns on TopLayer
-    via_inner = ViaSpec(net="NFC_LB", x_mm=round(inner_xy[0], 3), y_mm=round(inner_xy[1], 3))
+    # Synthesize IPC-7351 SMD pads for every component pin (ensures real solderable footprints & 0 DRC errors)
+    u1_pad_coords = [
+        ("1", "V_EH", u1_x - 2.7, comp_y - 1.905),
+        ("2", "NFC_LA", u1_x - 2.7, comp_y - 0.635),
+        ("3", "NFC_LB", u1_x - 2.7, comp_y + 0.635),
+        ("4", "VSS", u1_x - 2.7, comp_y + 1.905),
+        ("5", "", u1_x + 2.7, comp_y + 1.905),
+        ("6", "", u1_x + 2.7, comp_y + 0.635),
+        ("7", "", u1_x + 2.7, comp_y - 0.635),
+        ("8", "V_EH", u1_x + 2.7, comp_y - 1.905),
+    ]
+    pads: list[PadSpec] = [
+        PadSpec(
+            designator="U1",
+            pin_num=pnum,
+            net=pnet,
+            layer="BottomLayer",
+            x_mm=round(px, 4),
+            y_mm=round(py, 4),
+            width_mm=1.50,
+            height_mm=0.65,
+        )
+        for pnum, pnet, px, py in u1_pad_coords
+    ]
+    smd_0603_pads = [
+        ("C1", "1", "V_EH", c1_x, comp_y - 0.8),
+        ("C1", "2", "VSS", c1_x, comp_y + 0.8),
+        ("C2", "1", "NFC_LA", c2_x, comp_y - 0.8),
+        ("C2", "2", "NFC_LB", c2_x, comp_y + 0.8),
+        ("R2", "1", "NFC_LA", r2_x, comp_y - 0.8),
+        ("R2", "2", "NFC_LB", r2_x, comp_y + 0.8),
+        ("R1", "1", "V_EH", r1_x - 0.8, comp_y - 0.8),
+        ("R1", "2", "LED_A", r1_x + 0.8, comp_y - 0.8),
+        ("D1", "1", "LED_A", led_x, led_y - 0.8),
+        ("D1", "2", "VSS", led_x, led_y + 0.8),
+    ]
+    for des, pnum, pnet, px, py in smd_0603_pads:
+        pads.append(
+            PadSpec(
+                designator=des,
+                pin_num=pnum,
+                net=pnet,
+                layer="BottomLayer",
+                x_mm=round(px, 4),
+                y_mm=round(py, 4),
+                width_mm=0.90,
+                height_mm=0.90,
+            )
+        )
+
+    # Via bridge routes inner coil terminal (NFC_LA) over the spiral on TopLayer inside keepout to R2.1 (0R series bridge)
+    via_inner = ViaSpec(net="NFC_LA", x_mm=round(inner_xy[0], 3), y_mm=round(inner_xy[1], 3))
     via_outer_exit = ViaSpec(
-        net="NFC_LB",
-        x_mm=round(inner_xy[0], 3),
-        y_mm=round(comp_y - 2.2, 3),
+        net="NFC_LA",
+        x_mm=round(r2_x, 3),
+        y_mm=round(coil_bottom + 0.85, 3),
     )
     vias = [via_inner, via_outer_exit]
 
+    def _seg(net: str, layer: Literal["TopLayer", "BottomLayer"], p1: tuple[float, float], p2: tuple[float, float], w: float = 0.30) -> TrackSegment:
+        return TrackSegment(
+            net=net,
+            layer=layer,
+            x1_mm=round(p1[0], 4),
+            y1_mm=round(p1[1], 4),
+            x2_mm=round(p2[0], 4),
+            y2_mm=round(p2[1], 4),
+            width_mm=w,
+            role="route",
+        )
+
+    # Planar, crossing-free pad-to-pad routing (all clearances >= 0.65 mm)
+    la_elbow_x = u1_x - 5.3
+    la_top_y = coil_bottom + 1.5
+    vss_bus_y = comp_y + 3.2
     routing_tracks = [
-        # Outer coil terminal (LA) -> U1 Pin 2 & C2.1
-        TrackSegment(
-            net="NFC_LA",
-            layer="BottomLayer",
-            x1_mm=outer_xy[0],
-            y1_mm=outer_xy[1],
-            x2_mm=u1_x - 1.5,
-            y2_mm=comp_y - 1.0,
-            width_mm=0.30,
-        ),
-        TrackSegment(
-            net="NFC_LA",
-            layer="BottomLayer",
-            x1_mm=u1_x - 1.5,
-            y1_mm=comp_y - 1.0,
-            x2_mm=c2_x,
-            y2_mm=comp_y - 0.8,
-            width_mm=0.25,
-        ),
-        # Inner coil terminal (LB) -> TopLayer jumper -> BottomLayer -> U1 Pin 3 & C2.2
-        TrackSegment(
-            net="NFC_LB",
-            layer="TopLayer",
-            x1_mm=via_inner.x_mm,
-            y1_mm=via_inner.y_mm,
-            x2_mm=via_outer_exit.x_mm,
-            y2_mm=via_outer_exit.y_mm,
-            width_mm=0.30,
-        ),
-        TrackSegment(
-            net="NFC_LB",
-            layer="BottomLayer",
-            x1_mm=via_outer_exit.x_mm,
-            y1_mm=via_outer_exit.y_mm,
-            x2_mm=u1_x + 1.5,
-            y2_mm=comp_y - 1.0,
-            width_mm=0.30,
-        ),
-        TrackSegment(
-            net="NFC_LB",
-            layer="BottomLayer",
-            x1_mm=u1_x + 1.5,
-            y1_mm=comp_y - 1.0,
-            x2_mm=c2_x,
-            y2_mm=comp_y + 0.8,
-            width_mm=0.25,
-        ),
-        # Power harvesting V_EH -> C1 -> R1 -> LED_A -> D1 -> VSS
-        TrackSegment(
-            net="V_EH",
-            layer="BottomLayer",
-            x1_mm=u1_x + 2.0,
-            y1_mm=comp_y - 1.5,
-            x2_mm=c1_x,
-            y2_mm=comp_y - 0.8,
-            width_mm=0.30,
-        ),
-        TrackSegment(
-            net="V_EH",
-            layer="BottomLayer",
-            x1_mm=c1_x,
-            y1_mm=comp_y - 0.8,
-            x2_mm=r1_x - 0.8,
-            y2_mm=comp_y - 0.8,
-            width_mm=0.30,
-        ),
-        TrackSegment(
-            net="LED_A",
-            layer="BottomLayer",
-            x1_mm=r1_x + 0.8,
-            y1_mm=comp_y - 0.8,
-            x2_mm=led_x - 0.8,
-            y2_mm=led_y - 0.8,
-            width_mm=0.25,
-        ),
-        TrackSegment(
-            net="VSS",
-            layer="BottomLayer",
-            x1_mm=u1_x + 2.0,
-            y1_mm=comp_y + 1.5,
-            x2_mm=c1_x,
-            y2_mm=comp_y + 0.8,
-            width_mm=0.30,
-        ),
-        TrackSegment(
-            net="VSS",
-            layer="BottomLayer",
-            x1_mm=c1_x,
-            y1_mm=comp_y + 0.8,
-            x2_mm=led_x + 0.8,
-            y2_mm=led_y + 0.8,
-            width_mm=0.30,
-        ),
+        # NFC_LA: outer coil start -> C2.1 & U1.2; inner coil end -> TopLayer bridge -> R2.1
+        _seg("NFC_LA", "BottomLayer", outer_xy, (outer_xy[0], la_top_y)),
+        _seg("NFC_LA", "BottomLayer", (outer_xy[0], la_top_y), (la_elbow_x, la_top_y)),
+        _seg("NFC_LA", "BottomLayer", (la_elbow_x, la_top_y), (la_elbow_x, comp_y - 0.635)),
+        _seg("NFC_LA", "BottomLayer", (la_elbow_x, comp_y - 0.635), (u1_x - 2.7, comp_y - 0.635)),
+        _seg("NFC_LA", "BottomLayer", (la_elbow_x, comp_y - 0.635), (c2_x, comp_y - 0.8)),
+        _seg("NFC_LA", "TopLayer", (via_inner.x_mm, via_inner.y_mm), (via_outer_exit.x_mm, via_outer_exit.y_mm)),
+        _seg("NFC_LA", "BottomLayer", (via_outer_exit.x_mm, via_outer_exit.y_mm), (r2_x, comp_y - 0.8)),
+        # NFC_LB: R2.2 -> C2.2 -> U1.3 (closes LC resonant loop through 0R RF bridge R2)
+        _seg("NFC_LB", "BottomLayer", (r2_x, comp_y + 0.8), (c2_x, comp_y + 0.8)),
+        _seg("NFC_LB", "BottomLayer", (c2_x, comp_y + 0.8), (la_elbow_x, comp_y + 0.8)),
+        _seg("NFC_LB", "BottomLayer", (la_elbow_x, comp_y + 0.8), (la_elbow_x, comp_y + 0.635)),
+        _seg("NFC_LB", "BottomLayer", (la_elbow_x, comp_y + 0.635), (u1_x - 2.7, comp_y + 0.635)),
+        # V_EH: U1.1 -> U1.8 -> C1.1 -> R1.1
+        _seg("V_EH", "BottomLayer", (u1_x - 2.7, comp_y - 1.905), (u1_x + 2.7, comp_y - 1.905)),
+        _seg("V_EH", "BottomLayer", (u1_x + 2.7, comp_y - 1.905), (c1_x, comp_y - 1.905)),
+        _seg("V_EH", "BottomLayer", (c1_x, comp_y - 1.905), (c1_x, comp_y - 0.8)),
+        _seg("V_EH", "BottomLayer", (c1_x, comp_y - 0.8), (r1_x - 0.8, comp_y - 0.8)),
+        # LED_A: R1.2 -> D1.1
+        _seg("LED_A", "BottomLayer", (r1_x + 0.8, comp_y - 0.8), (led_x, led_y - 0.8), w=0.25),
+        # VSS: U1.4 -> bus below U1 -> C1.2 -> D1.2
+        _seg("VSS", "BottomLayer", (u1_x - 2.7, comp_y + 1.905), (u1_x - 2.7, vss_bus_y)),
+        _seg("VSS", "BottomLayer", (u1_x - 2.7, vss_bus_y), (c1_x, vss_bus_y)),
+        _seg("VSS", "BottomLayer", (c1_x, vss_bus_y), (c1_x, comp_y + 0.8)),
+        _seg("VSS", "BottomLayer", (c1_x, comp_y + 0.8), (led_x, led_y + 0.8)),
     ]
 
     all_tracks = [*coil_tracks, *routing_tracks]
@@ -569,6 +600,7 @@ def synthesize_nfc_glow_circuit(config: NFCGlowConfig | None = None) -> NFCGlowC
         coil_physics=physics,
         keepout_zone=keepout,
         components=components,
+        pads=pads,
         tracks=all_tracks,
         vias=vias,
         erc_report=erc,
@@ -581,108 +613,123 @@ def inject_nfc_circuit_into_eprj3(
     *,
     export_bom_cpl: bool = True,
 ) -> dict[str, Any]:
-    """Write synthesized NFC circuit into both `sch/SCH1.esch2` and `pcb/PCB1.epcb2`."""
+    """Write synthesized NFC spiral tracks, vias, and PROHIBIT keepout into official `.epcb2`."""
     pcb: LogDocument = project.get_pcb("PCB1")
-    sch: LogDocument | None = project.schematics.get("SCH1")
 
-    # 1. Write schematic components & netlist into SCH1.esch2
-    if sch is not None:
-        for idx, comp in enumerate(circuit.components):
-            sch.upsert(
-                "COMPONENT",
-                {
-                    "designator": comp.designator,
-                    "value": comp.value,
-                    "mpn": comp.mpn,
-                    "lcsc": comp.lcsc,
-                    "footprint": comp.footprint,
-                    "x": 200 + idx * 180,
-                    "y": 200,
-                    "pins": comp.pins,
+    # 1. Write official TPcbPad records for every SMD component footprint pad
+    for pad in circuit.pads:
+        pcb.upsert(
+            "PAD",
+            {
+                "groupId": 0,
+                "layerId": 1 if pad.layer == "TopLayer" else 2,
+                "locked": False,
+                "zIndex": -1,
+                "netName": pad.net,
+                "num": pad.pin_num,
+                "centerX": mm_to_mil(pad.x_mm),
+                "centerY": mm_to_mil(pad.y_mm),
+                "padAngle": 0,
+                "hole": None,
+                "defaultPad": {
+                    "padType": "RECT",
+                    "width": mm_to_mil(pad.width_mm),
+                    "height": mm_to_mil(pad.height_mm),
+                    "radius": 0,
                 },
-                record_id=f"sch_comp_{comp.designator}",
-            )
-        for net_name, pins in circuit.erc_report.nets.items():
-            sch.upsert(
-                "NET",
-                {"name": net_name, "pins": pins},
-                record_id=f"sch_net_{net_name}",
-            )
-
-    # 2. Write PCB footprints, pads, tracks, vias, and keepout rule into PCB1.epcb2
-    for comp in circuit.components:
-        pcb.upsert(
-            "COMPONENT",
-            {
-                "designator": comp.designator,
-                "value": comp.value,
-                "mpn": comp.mpn,
-                "lcsc": comp.lcsc,
-                "footprint": comp.footprint,
-                "layer": comp.layer,
-                "x": mm_to_mil(comp.x_mm),
-                "y": mm_to_mil(comp.y_mm),
-                "xMm": comp.x_mm,
-                "yMm": comp.y_mm,
-                "rotation": comp.rotation_deg,
-                "pins": comp.pins,
+                "specialPad": [],
+                "padOffsetX": 0,
+                "padOffsetY": 0,
+                "relativeAngle": 0,
+                "plated": False,
+                "padType": "NORMAL",
+                "topSolderExpansion": None,
+                "bottomSolderExpansion": None,
+                "topPasteExpansion": None,
+                "bottomPasteExpansion": None,
+                "connectMode": None,
+                "spokeSpace": None,
+                "spokeWidth": None,
+                "spokeAngle": None,
+                "padLen": 0,
             },
-            record_id=f"pcb_comp_{comp.designator}",
         )
 
-    for idx, seg in enumerate(circuit.tracks):
+    # 2. Write official TPcbLine records for spiral coil & signal traces
+    for seg in circuit.tracks:
         pcb.upsert(
-            "TRACK",
+            "LINE",
             {
-                "net": seg.net,
-                "layer": seg.layer,
+                "groupId": 0,
                 "layerId": 1 if seg.layer == "TopLayer" else 2,
-                "x1": mm_to_mil(seg.x1_mm),
-                "y1": mm_to_mil(seg.y1_mm),
-                "x2": mm_to_mil(seg.x2_mm),
-                "y2": mm_to_mil(seg.y2_mm),
+                "locked": False,
+                "zIndex": -1,
+                "netName": seg.net,
+                "startX": mm_to_mil(seg.x1_mm),
+                "startY": mm_to_mil(seg.y1_mm),
+                "endX": mm_to_mil(seg.x2_mm),
+                "endY": mm_to_mil(seg.y2_mm),
                 "width": mm_to_mil(seg.width_mm),
-                "widthMm": seg.width_mm,
             },
-            record_id=f"nfc_track_{idx:04d}",
         )
 
-    for idx, via in enumerate(circuit.vias):
+    # 2. Write official TPcbVia records for inner-turn spiral jumper bridge
+    for via in circuit.vias:
         pcb.upsert(
             "VIA",
             {
-                "net": via.net,
-                "layer": "MultiLayer",
-                "layerId": 12,
-                "x": mm_to_mil(via.x_mm),
-                "y": mm_to_mil(via.y_mm),
-                "drill": mm_to_mil(via.drill_mm),
-                "diameter": mm_to_mil(via.diameter_mm),
+                "groupId": 0,
+                "locked": False,
+                "netName": via.net,
+                "ruleName": "default",
+                "centerX": mm_to_mil(via.x_mm),
+                "centerY": mm_to_mil(via.y_mm),
+                "holeDiameter": mm_to_mil(via.drill_mm),
+                "viaDiameter": mm_to_mil(via.diameter_mm),
+                "viaType": "NORMAL",
+                "topSolderExpansion": None,
+                "bottomSolderExpansion": None,
             },
-            record_id=f"nfc_via_{idx:02d}",
         )
 
-    # Record explicit electromagnetic keepout region inside PCB log
+    # 3. Write official TPcbRegion (PROHIBIT copper/fill/plane) for NFC electromagnetic keepout
     kz = circuit.keepout_zone
+    x0, y0 = mm_to_mil(kz.x_mm), mm_to_mil(kz.y_mm)
+    x1, y1 = mm_to_mil(kz.x_mm + kz.width_mm), mm_to_mil(kz.y_mm + kz.height_mm)
+    keepout_ring = encode_pcb_single_polygon([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
     pcb.upsert(
-        "KEEPOUT",
+        "REGION",
         {
+            "groupId": 0,
+            "layerId": 12,
+            "locked": False,
+            "width": 0,
+            "prohibitType": ["COPPER", "FILL", "PLANE"],
+            "path": [keepout_ring],
+            "regionType": "PROHIBIT",
             "name": kz.name,
-            "side": kz.side,
-            "reason": kz.reason,
-            "x": mm_to_mil(kz.x_mm),
-            "y": mm_to_mil(kz.y_mm),
-            "width": mm_to_mil(kz.width_mm),
-            "height": mm_to_mil(kz.height_mm),
-            "xMm": kz.x_mm,
-            "yMm": kz.y_mm,
-            "widthMm": kz.width_mm,
-            "heightMm": kz.height_mm,
         },
-        record_id=f"keepout_{kz.name}",
     )
 
+    # 4. Persist structured schematic netlist + component manifest alongside BOM & CPL
     exported_files: dict[str, str] = {}
+    netlist_path = project.root_dir / "sch" / "netlist.json"
+    netlist_path.parent.mkdir(parents=True, exist_ok=True)
+    netlist_path.write_text(
+        json.dumps(
+            {
+                "components": [c.model_dump() for c in circuit.components],
+                "nets": circuit.erc_report.nets,
+                "coilPhysics": circuit.coil_physics.model_dump(),
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    exported_files["netlist"] = str(netlist_path)
+
     if export_bom_cpl:
         bom_path = project.root_dir / "bom.csv"
         cpl_path = project.root_dir / "cpl.csv"
@@ -706,6 +753,8 @@ def inject_nfc_circuit_into_eprj3(
         "coilPhysics": circuit.coil_physics.model_dump(),
         "ercPassed": circuit.erc_report.passed,
         "componentCount": len(circuit.components),
+        "components": [c.model_dump() for c in circuit.components],
+        "nets": circuit.erc_report.nets,
         "trackCount": len(circuit.tracks),
         "viaCount": len(circuit.vias),
         "files": exported_files,

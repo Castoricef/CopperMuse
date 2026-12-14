@@ -1,7 +1,8 @@
-"""Write separated color-silkscreen & 24K ENIG art layers into an `.eprj3` project."""
+"""Write separated color-silkscreen & 24K ENIG art layers into an official `.eprj3` project."""
 
 from __future__ import annotations
 
+import base64
 import json
 from pathlib import Path
 from typing import Any
@@ -9,7 +10,12 @@ from typing import Any
 import numpy as np
 from pydantic import BaseModel, Field
 
-from coppermuse.eda.eprj3 import Eprj3Project, LogDocument, mm_to_mil
+from coppermuse.eda.eprj3 import (
+    Eprj3Project,
+    LogDocument,
+    encode_pcb_single_polygon,
+    mm_to_mil,
+)
 from coppermuse.templates.enig_qr import (
     ENIGQRConfig,
     ENIGQRPlacement,
@@ -17,21 +23,25 @@ from coppermuse.templates.enig_qr import (
     stamp_enig_qr_onto_layers,
 )
 from coppermuse.templates.nfc_glow import NFCGlowCircuit, inject_nfc_circuit_into_eprj3
-from coppermuse.vision.dfm import JLCPCBProcessRules, KeepoutZone, SideLayerMasks, check_side_dfm, merge_dfm_reports
+from coppermuse.vision.dfm import JLCPCBProcessRules, SideLayerMasks, check_side_dfm, merge_dfm_reports
 from coppermuse.vision.preview import save_preview_bundle
 from coppermuse.vision.separator import SeparatedCardResult, SeparatedSide
 from coppermuse.vision.vectorizer import Point2D, PolygonWithHoles, mask_to_shapes_mm
 
+# Official JLCEDA Pro V4.1.128 ELayerCode IDs
 LAYER_IDS: dict[str, int] = {
     "TopLayer": 1,
     "BottomLayer": 2,
     "TopSilkLayer": 3,
     "BottomSilkLayer": 4,
-    "TopSolderMaskLayer": 7,
-    "BottomSolderMaskLayer": 8,
+    "TopSolderMaskLayer": 5,
+    "BottomSolderMaskLayer": 6,
+    "TopPasteMaskLayer": 7,
+    "BottomPasteMaskLayer": 8,
     "BoardOutLine": 11,
-    "TopColorSilkLayer": 47,
-    "BottomColorSilkLayer": 48,
+    "MultiLayer": 12,
+    "Document": 13,
+    "Mechanical": 14,
 }
 
 
@@ -74,7 +84,6 @@ def apply_enig_qr_to_card(
         color_silk_rgba=side_obj.color_silk_rgba,
     )
 
-    # Vectorize non-QR decorative ENIG outside the quiet zone, then append exact crisp QR bars
     h_px, w_px = new_enig.shape
     sx = w_px / max(side_obj.config.board_width_mm, 1e-6)
     sy = h_px / max(side_obj.config.board_height_mm, 1e-6)
@@ -148,33 +157,38 @@ def apply_enig_qr_to_card(
     return updated_card, placement
 
 
-def _polygon_mm_to_mil(points: list[Point2D]) -> list[list[float]]:
-    return [[mm_to_mil(x), mm_to_mil(y)] for x, y in points]
+def _points_mm_to_mil_tuples(points: list[Point2D]) -> list[tuple[float, float]]:
+    return [(mm_to_mil(x), mm_to_mil(y)) for x, y in points]
 
 
 def _replace_board_outline(pcb: LogDocument, outline_mm: list[Point2D]) -> None:
-    """Replace existing BoardOutLine LINE segments with the exact rounded/shaped polygon."""
+    """Replace BoardOutLine LINE segments and singleton BOARD polygon with exact outline."""
+    outline_mil = _points_mm_to_mil_tuples(outline_mm)
+    pcb.upsert("BOARD", {"path": [encode_pcb_single_polygon(outline_mil)]}, record_id="BOARD")
+
     for existing in pcb.query("LINE"):
-        if isinstance(existing.payload, dict) and existing.payload.get("layer") == "BoardOutLine":
+        if isinstance(existing.payload, dict) and existing.payload.get("layerId") == LAYER_IDS["BoardOutLine"]:
             if existing.id is not None:
                 pcb.delete("LINE", existing.id)
 
-    n = len(outline_mm)
+    n = len(outline_mil)
     for idx in range(n):
-        x1, y1 = outline_mm[idx]
-        x2, y2 = outline_mm[(idx + 1) % n]
+        x1, y1 = outline_mil[idx]
+        x2, y2 = outline_mil[(idx + 1) % n]
         pcb.upsert(
             "LINE",
             {
-                "layer": "BoardOutLine",
+                "groupId": 0,
                 "layerId": LAYER_IDS["BoardOutLine"],
-                "x1": mm_to_mil(x1),
-                "y1": mm_to_mil(y1),
-                "x2": mm_to_mil(x2),
-                "y2": mm_to_mil(y2),
+                "locked": False,
+                "zIndex": -1,
+                "netName": "",
+                "startX": x1,
+                "startY": y1,
+                "endX": x2,
+                "endY": y2,
                 "width": mm_to_mil(0.15),
             },
-            record_id=f"outline_seg_{idx:03d}",
         )
 
 
@@ -182,85 +196,82 @@ def _write_side_primitives(
     pcb: LogDocument,
     side: SeparatedSide,
     *,
-    silk_rel_path: str,
+    silk_png_path: Path,
 ) -> None:
-    """Append color silkscreen IMAGE and paired copper + solder-mask ENIG POLY primitives."""
+    """Append official TPcbObj (color silkscreen PNG) and paired TPcbFill (copper + ENIG mask)."""
     is_top = side.side == "top"
-    silk_layer = "TopColorSilkLayer" if is_top else "BottomColorSilkLayer"
-    copper_layer = "TopLayer" if is_top else "BottomLayer"
-    mask_layer = "TopSolderMaskLayer" if is_top else "BottomSolderMaskLayer"
-    prefix = "top" if is_top else "bot"
+    silk_layer_id = LAYER_IDS["TopSilkLayer"] if is_top else LAYER_IDS["BottomSilkLayer"]
+    copper_layer_id = LAYER_IDS["TopLayer"] if is_top else LAYER_IDS["BottomLayer"]
+    mask_layer_id = LAYER_IDS["TopSolderMaskLayer"] if is_top else LAYER_IDS["BottomSolderMaskLayer"]
 
-    if side.config.color_silkscreen:
+    if side.config.color_silkscreen and silk_png_path.is_file():
+        png_b64 = base64.b64encode(silk_png_path.read_bytes()).decode("ascii")
         pcb.upsert(
-            "IMAGE",
+            "OBJ",
             {
-                "layer": silk_layer,
-                "layerId": LAYER_IDS[silk_layer],
-                "asset": silk_rel_path,
-                "x": 0.0,
-                "y": 0.0,
+                "groupId": 0,
+                "layerId": silk_layer_id,
+                "locked": False,
+                "zIndex": -1,
+                "fileName": silk_png_path.name,
+                "startX": 0.0,
+                "startY": 0.0,
                 "width": mm_to_mil(side.config.board_width_mm),
                 "height": mm_to_mil(side.config.board_height_mm),
-                "widthMm": side.config.board_width_mm,
-                "heightMm": side.config.board_height_mm,
-                "dpi": side.config.dpi,
+                "angle": 0,
                 "mirror": not is_top,
+                "path": f"data:image/png;base64,{png_b64}",
             },
-            record_id=f"color_silk_{prefix}",
         )
 
-    for idx, shape in enumerate(side.enig_shapes):
-        _append_enig_shape_pair(
+    for shape in side.enig_shapes:
+        _append_enig_fill_pair(
             pcb,
             shape=shape,
-            copper_layer=copper_layer,
-            mask_layer=mask_layer,
-            id_prefix=f"enig_{prefix}_{idx:04d}",
+            copper_layer_id=copper_layer_id,
+            mask_layer_id=mask_layer_id,
         )
 
 
-def _append_enig_shape_pair(
+def _append_enig_fill_pair(
     pcb: LogDocument,
     *,
     shape: PolygonWithHoles,
-    copper_layer: str,
-    mask_layer: str,
-    id_prefix: str,
+    copper_layer_id: int,
+    mask_layer_id: int,
 ) -> None:
-    exterior_mil = _polygon_mm_to_mil(shape.exterior)
-    holes_mil = [_polygon_mm_to_mil(hole) for hole in shape.holes]
-    net_area = round(shape.net_area_mm2, 4)
+    rings: list[list[Any]] = [encode_pcb_single_polygon(_points_mm_to_mil_tuples(shape.exterior))]
+    for hole in shape.holes:
+        rings.append(encode_pcb_single_polygon(_points_mm_to_mil_tuples(hole)))
 
     # Underlying copper fill (required so ENIG plates 24K gold over copper rather than bare FR4)
     pcb.upsert(
-        "POLY",
+        "FILL",
         {
-            "layer": copper_layer,
-            "layerId": LAYER_IDS[copper_layer],
-            "purpose": "ENIG_COPPER_BASE",
-            "fill": "SOLID",
-            "net": "",
-            "points": exterior_mil,
-            "holes": holes_mil,
-            "areaMm2": net_area,
+            "groupId": 0,
+            "layerId": copper_layer_id,
+            "locked": False,
+            "zIndex": -1,
+            "netName": "",
+            "width": 0,
+            "fillStyle": "SOLID",
+            "path": rings,
         },
-        record_id=f"{id_prefix}_cu",
     )
 
-    # Paired solder-mask opening exposing the underlying copper to ENIG plating
+    # Paired solder-mask opening exposing the underlying copper to 24K ENIG plating
     pcb.upsert(
-        "POLY",
+        "FILL",
         {
-            "layer": mask_layer,
-            "layerId": LAYER_IDS[mask_layer],
-            "purpose": "ENIG_SOLDERMASK_OPENING",
-            "fill": "SOLID",
-            "points": exterior_mil,
-            "holes": holes_mil,
-            "areaMm2": net_area,
+            "groupId": 0,
+            "layerId": mask_layer_id,
+            "locked": False,
+            "zIndex": -1,
+            "netName": "",
+            "width": 0,
+            "fillStyle": "SOLID",
+            "path": rings,
         },
-        record_id=f"{id_prefix}_sm",
     )
 
 
@@ -273,7 +284,7 @@ def build_art_eprj3_project(
     nfc_circuit: NFCGlowCircuit | None = None,
     qr_placement: ENIGQRPlacement | None = None,
 ) -> BuildProjectArtifacts:
-    """Create a complete `.eprj3` project folder populated with art, ENIG, NFC, or QR layers."""
+    """Create a complete official-schema `.eprj3` project folder populated with art, ENIG, NFC, or QR."""
     cfg = separated.config
     project_dir = Path(output_dir)
 
@@ -298,11 +309,7 @@ def build_art_eprj3_project(
 
     pcb = project.get_pcb("PCB1")
     _replace_board_outline(pcb, separated.outline_mm)
-    _write_side_primitives(
-        pcb,
-        separated.top,
-        silk_rel_path=top_bundle["color_silk"].relative_to(project_dir).as_posix(),
-    )
+    _write_side_primitives(pcb, separated.top, silk_png_path=top_bundle["color_silk"])
 
     bottom_bundle: dict[str, Path] = {}
     if separated.bottom is not None:
@@ -312,11 +319,7 @@ def build_art_eprj3_project(
             keepouts=separated.keepouts,
             circuit=nfc_circuit,
         )
-        _write_side_primitives(
-            pcb,
-            separated.bottom,
-            silk_rel_path=bottom_bundle["color_silk"].relative_to(project_dir).as_posix(),
-        )
+        _write_side_primitives(pcb, separated.bottom, silk_png_path=bottom_bundle["color_silk"])
 
     erc_report_file: str | None = None
     erc_passed: bool | None = None
@@ -334,6 +337,9 @@ def build_art_eprj3_project(
         erc_report_file = str(erc_path)
         erc_passed = nfc_circuit.erc_report.passed
 
+    # Compact PCB log so replaced initial rectangle outline tombstones are cleaned before saving
+    project.pcbs["PCB1"] = project.get_pcb("PCB1").compact()
+
     if qr_placement is not None:
         project.project_json["enigQr"] = {
             "payload": qr_placement.payload,
@@ -345,7 +351,6 @@ def build_art_eprj3_project(
             "scannableDfmOk": qr_placement.scannable_dfm_ok,
         }
 
-    # Persist DFM report alongside project manifest for auditability & Agent self-healing
     dfm_path = project_dir / "dfm_report.json"
     dfm_data: dict[str, Any] = separated.dfm_report.model_dump()
     dfm_path.write_text(json.dumps(dfm_data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -177,7 +177,7 @@ class TestNFCGlowTemplate(unittest.TestCase):
         self.assertTrue(circuit.erc_report.passed, msg=str(circuit.erc_report.findings))
 
         # Verify zero self-intersections among non-adjacent planar spiral coil segments
-        coil_segs = [t for t in circuit.tracks if t.net == "NFC_COIL"]
+        coil_segs = [t for t in circuit.tracks if t.role == "coil"]
         self.assertGreaterEqual(len(coil_segs), 20)
         for i in range(len(coil_segs)):
             for j in range(i + 2, len(coil_segs)):
@@ -242,9 +242,14 @@ class TestNFCGlowTemplate(unittest.TestCase):
             self.assertTrue(Path(artifacts.cpl_file).is_file())
 
             reloaded = Eprj3Project.load(proj_dir)
-            self.assertEqual(len(reloaded.get_pcb("PCB1").query("COMPONENT")), 5)
-            self.assertEqual(len(reloaded.get_pcb("PCB1").query("KEEPOUT")), 1)
-            self.assertEqual(len(reloaded.schematics["SCH1"].query("NET")), 5)
+            pcb = reloaded.get_pcb("PCB1")
+            self.assertEqual(len(pcb.query("REGION")), 1)
+            self.assertEqual(len(pcb.query("VIA")), 2)
+            self.assertEqual(len(pcb.query("PAD")), 18)
+            self.assertGreaterEqual(len(pcb.query("LINE")), 40)
+            netlist = json.loads((proj_dir / "sch" / "netlist.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(netlist["components"]), 6)
+            self.assertEqual(len(netlist["nets"]), 5)
 
 
 class TestENIGQRTemplate(unittest.TestCase):

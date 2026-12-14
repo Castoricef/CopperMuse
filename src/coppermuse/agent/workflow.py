@@ -325,15 +325,32 @@ class CopperMuseAgent:
         return separated, artifacts, nfc_circuit
 
     def _run_optional_cli_drc(self, project_dir: Path) -> tuple[bool, bool | None, str]:
-        """Run real EasyEDA Pro CLI DRC if the desktop bridge is connected."""
+        """Run official EasyEDA Pro `format validate` + headless PCB DRC when bridge is connected."""
         doc = self.eda_bridge.doctor()
         if not doc.connected:
             return False, None, doc.message
 
+        # 1. Validate generated PCB source via official `lceda-pro format validate`
+        pcb_file = project_dir / "pcb" / "PCB1.epcb2"
+        if pcb_file.is_file():
+            try:
+                fval = self.eda_bridge.format_validate(pcb_file)
+                if not fval.ok:
+                    return True, False, f"format validate failed ({fval.error_count} errors): {fval.by_code}"
+            except Exception:  # noqa: BLE001
+                pass
+
+        # 2. Open project `.eprj3` manifest headless, wait for project tree, open PCB, run DRC
+        eprj3_files = sorted(project_dir.glob("*.eprj3"))
+        open_target = eprj3_files[0] if eprj3_files else project_dir
         session = None
         try:
-            session = self.eda_bridge.open_project(project_dir, headless=True)
-            drc = self.eda_bridge.run_drc(session.session_id, strict=False)
+            session = self.eda_bridge.open_project(open_target, headless=True)
+            # Ensure project tree & active PCB document are loaded before DRC
+            prep = self.eda_bridge.open_first_pcb(session.session_id)
+            if not prep.ok or not isinstance(prep.result, dict) or not prep.result.get("opened"):
+                return True, False, prep.error or f"Failed to open PCB document: {prep.result}"
+            drc = self.eda_bridge.run_drc(session.session_id, strict=False, detailed=True)
             passed = bool(drc.ok and (not isinstance(drc.result, dict) or drc.result.get("passed", True)))
             detail = drc.error or json.dumps(drc.result, ensure_ascii=False)
             return True, passed, detail
@@ -342,7 +359,7 @@ class CopperMuseAgent:
         finally:
             if session is not None:
                 try:
-                    self.eda_bridge.close_session(session.session_id)
+                    self.eda_bridge.close_session(session.session_id, destroy=True)
                 except Exception:  # noqa: BLE001
                     pass
 

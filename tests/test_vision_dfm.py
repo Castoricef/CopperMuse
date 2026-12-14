@@ -179,12 +179,12 @@ class TestEndToEndCardSeparationAndBuilder(unittest.TestCase):
 
             reloaded = Eprj3Project.load(proj_dir)
             pcb = reloaded.get_pcb("PCB1")
-            images = pcb.query("IMAGE")
-            polys = pcb.query("POLY")
-            self.assertEqual(len(images), 2)  # Top + Bottom color silkscreen
-            self.assertGreater(len(polys), 0)
-            # Every ENIG shape is written as an exact (Copper, SolderMask) pair
-            self.assertEqual(len(polys) % 2, 0)
+            objs = pcb.query("OBJ")
+            fills = pcb.query("FILL")
+            self.assertEqual(len(objs), 2)  # Top + Bottom color silkscreen OBJ
+            self.assertGreater(len(fills), 0)
+            # Every ENIG shape is written as an exact (Copper, SolderMask) FILL pair
+            self.assertEqual(len(fills) % 2, 0)
 
     def test_cli_build_card_end_to_end(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

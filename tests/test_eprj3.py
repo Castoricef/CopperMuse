@@ -65,22 +65,23 @@ class TestEprj3LogFormat(unittest.TestCase):
                 surface_finish="ENIG",
             )
 
-            # Verify expected directory layout
+            # Verify expected official JLCEDA Pro V4.1.128 directory layout
             self.assertTrue((project_dir / "project.json").is_file())
             self.assertTrue((project_dir / "FireflyCard.eprj3").is_file())
             self.assertTrue((project_dir / "pcb" / "PCB1.epcb2").is_file())
-            self.assertTrue((project_dir / "sch" / "SCH1.esch2").is_file())
+            self.assertTrue((project_dir / "sch" / "Schematic1" / "Schematic1.ecfg").is_file())
+            self.assertTrue((project_dir / "sch" / "Schematic1" / "P1.esch2").is_file())
 
             # Mutate PCB by appending a true-color silkscreen image and an ENIG mask opening
             pcb = project.get_pcb("PCB1")
             pcb.upsert(
-                "IMAGE",
-                {"layer": "TopColorSilkLayer", "widthMm": 85.6, "heightMm": 54.0},
+                "OBJ",
+                {"layerId": 3, "fileName": "front.png", "width": 3370, "height": 2126},
                 record_id="front_art",
             )
             pcb.upsert(
-                "POLY",
-                {"layer": "TopSolderMaskLayer", "purpose": "ENIG_ACCENT"},
+                "FILL",
+                {"layerId": 5, "fillStyle": "SOLID"},
                 record_id="gold_frame",
             )
             project.save()
@@ -94,9 +95,9 @@ class TestEprj3LogFormat(unittest.TestCase):
             pcb_summary = summary.pcbs[0]
             self.assertEqual(pcb_summary.doc_type, "PCB")
             self.assertEqual(pcb_summary.counts_by_type["LINE"], 4)  # 4 board outline edges
-            self.assertEqual(pcb_summary.counts_by_type["IMAGE"], 1)
-            self.assertEqual(pcb_summary.counts_by_type["POLY"], 1)
-            self.assertIn("TopColorSilkLayer", pcb_summary.layers)
+            self.assertEqual(pcb_summary.counts_by_type["OBJ"], 1)
+            self.assertEqual(pcb_summary.counts_by_type["FILL"], 1)
+            self.assertIn("TopSilkLayer", pcb_summary.layers)
             self.assertIn("TopSolderMaskLayer", pcb_summary.layers)
 
 

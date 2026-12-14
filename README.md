@@ -59,21 +59,28 @@ python -m venv .venv --system-site-packages
 # 3. 环境自检（检查四模型配置、节点路由与 lceda-pro CLI/MCP 连通状态）
 .venv\Scripts\coppermuse.exe doctor
 
-# 4. 离线验证 `.eprj3` 工程创建与结构解析
-.venv\Scripts\coppermuse.exe eprj3 init outputs\demo_card.eprj3 --name DemoCard
-.venv\Scripts\coppermuse.exe eprj3 inspect outputs\demo_card.eprj3
+# 4. 离线验证 `.eprj3` 工程创建、结构解析与官方格式校验
+.venv\Scripts\coppermuse.exe eprj3 init outputs\DemoCard --name DemoCard
+.venv\Scripts\coppermuse.exe eprj3 inspect outputs\DemoCard
+.venv\Scripts\coppermuse.exe eprj3 validate outputs\DemoCard
 
 # 5. 一键复现全部 3 个标准测试案例（输出 .eprj3 + DFM/ERC 报告 + BOM/CPL + 2D 质检图）
 .venv\Scripts\python.exe examples\01_art_gold_card\run_example.py
 .venv\Scripts\python.exe examples\02_nfc_glow_badge\run_example.py
 .venv\Scripts\python.exe examples\03_shaped_qr_card\run_example.py
 
+# 5b. 连通嘉立创 EDA 专业版客户端（半离线/离线模式）执行真机格式校验 + 无头 PCB DRC + 彩印 Gerber 导出
+.venv\Scripts\coppermuse.exe eda-verify outputs\01_art_gold_card\CelestialFirefly --export-gerber outputs\01_art_gold_card\Gerber_CelestialFirefly.zip
+.venv\Scripts\coppermuse.exe eda-verify outputs\02_nfc_glow_badge\FireflyNFCBadge --export-gerber outputs\02_nfc_glow_badge\Gerber_FireflyNFCBadge.zip
+.venv\Scripts\coppermuse.exe eda-verify outputs\03_shaped_qr_card\MakerCrestQR --export-gerber outputs\03_shaped_qr_card\Gerber_MakerCrestQR.zip
+
 # 6. 运行多模态 AI Agent 双闭环创作（规划 -> 分层合成 -> DFM/ERC/CLI 校验 + 视觉自检 -> 自主修复）
 .venv\Scripts\coppermuse.exe create `
   --front examples\02_nfc_glow_badge\assets\badge_front.png `
   --back examples\02_nfc_glow_badge\assets\badge_back.png `
   --prompt "制作 85.6x54mm NFC 13.56MHz 感应发光徽章，白油沉金彩印并强制开启电磁净空区" `
-  --out outputs\agent_nfc_badge.eprj3
+  --out outputs\AgentNfcBadge `
+  --cli-drc
 
 # 7. 运行四模型横向评测（支持 --mode dry-run 离线全协议验证 或 --mode live 真机评测）
 .venv\Scripts\python.exe eval\benchmark.py --mode dry-run

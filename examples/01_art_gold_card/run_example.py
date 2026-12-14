@@ -15,7 +15,7 @@ def run() -> Path:
     example_dir = Path(__file__).resolve().parent
     repo_root = example_dir.parents[1]
     assets_dir = example_dir / "assets"
-    out_project_dir = repo_root / "outputs" / "01_art_gold_card" / "CelestialFirefly.eprj3"
+    out_project_dir = repo_root / "outputs" / "01_art_gold_card" / "CelestialFirefly"
 
     front_path, back_path = ensure_sample_artwork(assets_dir)
 

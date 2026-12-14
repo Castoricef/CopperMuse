@@ -86,7 +86,7 @@ def _draw_circuit_overlay(
         x2 = origin_x + seg.x2_mm * scale_x
         y2 = origin_y + seg.y2_mm * scale_y
         w_px = max(2, int(round(seg.width_mm * scale_x)))
-        color = (196, 152, 68) if seg.net == "NFC_COIL" else (182, 146, 86)
+        color = (196, 152, 68) if getattr(seg, "role", "route") == "coil" or seg.net == "NFC_COIL" else (182, 146, 86)
         draw.line([(x1, y1), (x2, y2)], fill=color, width=w_px)
 
     # 2. Through-hole vias (visible on both sides as ENIG annular ring + dark drill)
@@ -98,27 +98,32 @@ def _draw_circuit_overlay(
         draw.ellipse([vx - r_out, vy - r_out, vx + r_out, vy + r_out], fill=(228, 184, 72))
         draw.ellipse([vx - r_in, vy - r_in, vx + r_in, vy + r_in], fill=(26, 28, 34))
 
-    # 3. SMD component bodies + ENIG pads + designator text
+    # 2b. Actual IPC-7351 SMD pads on this layer
+    pads = [p for p in getattr(circuit, "pads", []) if p.layer == target_layer]
+    for pad in pads:
+        px = origin_x + pad.x_mm * scale_x
+        py = origin_y + pad.y_mm * scale_y
+        pw = (pad.width_mm / 2.0) * scale_x
+        ph = (pad.height_mm / 2.0) * scale_y
+        draw.rectangle([px - pw, py - ph, px + pw, py + ph], fill=(235, 198, 92))
+
+    # 3. SMD component bodies + designator text
     for comp in getattr(circuit, "components", []):
         if comp.layer != target_layer:
             continue
         cx = origin_x + comp.x_mm * scale_x
         cy = origin_y + comp.y_mm * scale_y
         if "SO-8" in comp.footprint:
-            bw, bh = 5.0 * scale_x, 4.0 * scale_y
-            # 8 SOIC pins (4 top, 4 bottom)
-            for p_idx in range(4):
-                px = cx + (p_idx - 1.5) * 1.27 * scale_x
-                draw.rectangle([px - 0.3 * scale_x, cy - bh * 0.72, px + 0.3 * scale_x, cy + bh * 0.72], fill=(235, 198, 92))
+            bw, bh = 3.9 * scale_x, 4.9 * scale_y
             draw.rectangle([cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2], fill=(32, 34, 40), outline=(90, 96, 110))
-            # Pin 1 orientation dot (0-deg bottom-left/top-left marker)
+            # Pin 1 orientation dot (top-left of SO-8N at 0-deg)
             draw.ellipse([cx - bw / 2 + 3, cy - bh / 2 + 3, cx - bw / 2 + 9, cy - bh / 2 + 9], fill=(220, 224, 232))
         else:
-            bw, bh = 2.0 * scale_x, 1.2 * scale_y
-            draw.rectangle([cx - bw * 0.65, cy - bh * 0.52, cx + bw * 0.65, cy + bh * 0.52], fill=(232, 194, 88))
+            is_vert = abs(comp.rotation_deg % 180.0 - 90.0) < 1e-3
+            bw, bh = (0.9 * scale_x, 1.5 * scale_y) if is_vert else (1.5 * scale_x, 0.9 * scale_y)
             body_fill = (40, 210, 145) if comp.designator.startswith("D") else (48, 52, 62)
-            draw.rectangle([cx - bw * 0.38, cy - bh * 0.45, cx + bw * 0.38, cy + bh * 0.45], fill=body_fill)
-        draw.text((cx - 10, cy + bh * 0.65 + 2), comp.designator, fill=(40, 48, 66))
+            draw.rectangle([cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2], fill=body_fill)
+        draw.text((cx - 10, cy + bh * 0.58 + 3), comp.designator, fill=(40, 48, 66))
 
 
 def render_side_preview(

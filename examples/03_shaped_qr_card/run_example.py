@@ -16,7 +16,7 @@ def run(payload_url: str = "https://oshwhub.com/coppermuse") -> Path:
     example_dir = Path(__file__).resolve().parent
     repo_root = example_dir.parents[1]
     assets_dir = example_dir / "assets"
-    out_project_dir = repo_root / "outputs" / "03_shaped_qr_card" / "MakerCrestQR.eprj3"
+    out_project_dir = repo_root / "outputs" / "03_shaped_qr_card" / "MakerCrestQR"
 
     front_path, back_path = ensure_shaped_artwork(assets_dir)
 

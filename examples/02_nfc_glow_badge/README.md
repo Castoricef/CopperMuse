@@ -14,18 +14,21 @@
 .venv\Scripts\coppermuse.exe build-nfc `
   --front examples\02_nfc_glow_badge\assets\badge_front.png `
   --back examples\02_nfc_glow_badge\assets\badge_back.png `
-  --out outputs\02_nfc_glow_badge\FireflyNFCBadge.eprj3 `
+  --out outputs\02_nfc_glow_badge\FireflyNFCBadge `
   --name FireflyNFCBadge
 
-# 检查生成的 .eprj3 工程结构（含 COMPONENT / TRACK / VIA / KEEPOUT / NET）
-.venv\Scripts\coppermuse.exe eprj3 inspect outputs\02_nfc_glow_badge\FireflyNFCBadge.eprj3
+# 检查生成的 .eprj3 工程结构、官方格式校验与真机 DRC + 彩印 Gerber 导出
+.venv\Scripts\coppermuse.exe eprj3 inspect outputs\02_nfc_glow_badge\FireflyNFCBadge
+.venv\Scripts\coppermuse.exe eprj3 validate outputs\02_nfc_glow_badge\FireflyNFCBadge
+.venv\Scripts\coppermuse.exe eda-verify outputs\02_nfc_glow_badge\FireflyNFCBadge --export-gerber outputs\02_nfc_glow_badge\Gerber_FireflyNFCBadge.zip
 ```
 
 ## 预期产出物
 
-* `outputs/02_nfc_glow_badge/FireflyNFCBadge.eprj3/`
-  * `sch/SCH1.esch2`（5 颗器件 + 5 条完整电气网络 `V_EH`、`NFC_LA`、`NFC_LB`、`LED_A`、`VSS`）
-  * `pcb/PCB1.epcb2`（无自交 6 匝螺旋线圈、双过孔跳线桥、SMD 封装、强制 `KEEPOUT` 区域及双面彩印/沉金图元）
+* `outputs/02_nfc_glow_badge/FireflyNFCBadge/`
+  * `sch/Schematic1/{Schematic1.ecfg,P1.esch2}` & `sch/netlist.json`（6 颗器件含 `ST25DV04KC-IE8S3` + `R2` 0Ω 射频调谐桥 + 5 条完整电气网络 `V_EH`、`NFC_LA`、`NFC_LB`、`LED_A`、`VSS`）
+  * `pcb/PCB1.epcb2`（无自交 6 匝螺旋线圈、双过孔跳线桥、18 颗 IPC-7351 SMD `PAD`、强制 `REGION PROHIBIT` 电磁净空区及双面彩印 `OBJ`/沉金 `FILL` 图元，真机 DRC 0 违规）
   * `bom.csv` & `cpl.csv`（立创 SMT 标准 BOM 与坐标文件）
   * `dfm_report.json`（`keepout_copper_pct.nfc_antenna_keepout == 0.0`）与 `erc_report.json`（含 Wheeler 电感与 13.56 MHz 谐振频率计算）
   * `assets/preview_top.png`、`assets/preview_bottom.png`、`assets/inspection_sheet_*.png`
+  * `../Gerber_FireflyNFCBadge.zip`（真机导出的嘉立创彩印 Gerber，含 `.FCTS`/`.FCBS`/`.FCBO`/`.GBP`/`.DRL`）

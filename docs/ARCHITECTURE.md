@@ -50,7 +50,7 @@ flowchart TD
 
 ## 4. 功能性硬件模板与 `.eprj3` 工程底座
 
-* **`.eprj3` V3 日志文档引擎**（[src/coppermuse/eda/eprj3.py](../src/coppermuse/eda/eprj3.py)）：遵循官方 `easyeda-eprj3-format` 的 `{envelope}||{payload}|` 追加式日志规范，支持递增 `ticket` 最终一致性归并、空串墓碑删除与文档压实。
-* **EDA CLI / MCP 桥接**（[src/coppermuse/eda/cli_bridge.py](../src/coppermuse/eda/cli_bridge.py)）：封装 `lceda-pro`（`>= V4.1.70`）的 `doctor`、`open --headless`、`session`、`invoke`（执行 `eda.pcb_Drc.check`）与 `--mcp stdio` 接口。
-* **NFC 13.56 MHz 感应发光模板**（[src/coppermuse/templates/nfc_glow.py](../src/coppermuse/templates/nfc_glow.py)）：使用 Modified Wheeler 公式计算平面矩形螺旋线圈电感并匹配 E12 调谐电容；锁定 `ST25DV04KC-IE8S3`（`C5221752`）0° 正常焊接引脚定义，并向正反面注入强制电磁净空区（0% 装饰覆铜）。
+* **`.eprj3` V3 日志文档引擎**（[src/coppermuse/eda/eprj3.py](../src/coppermuse/eda/eprj3.py)）：严格对齐嘉立创 EDA 专业版 V4.1.128 的目录结构（`<Name>/<Name>.eprj3` 清单、`sch/Schematic1/{Schematic1.ecfg,P1.esch2}`、`pcb/PCB1.epcb2`）与 `{envelope}||{payload}|` 追加式日志规范，支持递增 `ticket` 最终一致性归并、空串墓碑删除、文档压实及官方 `lceda-pro format validate` 零报错校验。
+* **EDA CLI / MCP 桥接**（[src/coppermuse/eda/cli_bridge.py](../src/coppermuse/eda/cli_bridge.py)）：封装 `lceda-pro`（`>= V4.1.70`，实测验证于 `V4.1.128`）的 `doctor`、`mode query`、`format validate`、`open --headless`、`session`（含 `--destroy true` 自动回收）、`invoke`（执行 `eda.pcb_Drc.checkDetailed` 与 `eda.pcb_ManufactureData.getGerberFile` 彩印 Gerber 导出）及 `--mcp stdio` 接口。
+* **NFC 13.56 MHz 感应发光模板**（[src/coppermuse/templates/nfc_glow.py](../src/coppermuse/templates/nfc_glow.py)）：使用 Modified Wheeler 公式计算平面矩形螺旋线圈电感并匹配 E12 调谐电容；锁定 `ST25DV04KC-IE8S3`（`C5221752`）0° 正常焊接引脚定义，自动生成 18 颗 IPC-7351 SMD 焊盘、0Ω 射频调谐桥 `R2`（`C21189`）与无交叉平面布线，并向正反面注入强制 `REGION PROHIBIT` 电磁净空区（0% 装饰覆铜）。
 * **24K 沉金二维码模板**（[src/coppermuse/templates/enig_qr.py](../src/coppermuse/templates/enig_qr.py)）：零依赖纯 Python ISO/IEC 18004 编码器（GF(256) RS 纠错 + 8 掩膜优选 + BCH(15,5) 格式信息），自动强制 4 模块高对比静区与 ≥ 0.35 mm 模块宽。

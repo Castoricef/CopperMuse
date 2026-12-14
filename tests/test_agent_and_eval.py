@@ -214,15 +214,22 @@ class TestCopperMuseAgentSelfHealing(unittest.TestCase):
                 del timeout
                 sub = cmd[1]
                 if sub == "doctor":
-                    return 0, json.dumps({"connected": True, "version": "4.1.72"}), ""
+                    return 0, json.dumps({"ok": True, "value": {"connected": True, "bridgeVersion": "4.1.128"}}), ""
+                if sub == "mode":
+                    return 0, json.dumps({"ok": True, "value": {"mode": "HALF_OFFLINE"}}), ""
+                if sub == "format":
+                    return 0, json.dumps({"ok": True, "value": {"ok": True, "summary": {"error": 0, "warning": 0}}}), ""
                 if sub == "open":
-                    return 0, json.dumps({"sessionId": "s-99"}), ""
+                    return 0, json.dumps({"ok": True, "value": {"sessionId": "s-99"}}), ""
                 if sub == "invoke":
-                    drc_calls["n"] += 1
-                    passed = drc_calls["n"] >= 2
-                    return 0, json.dumps({"ok": True, "result": {"passed": passed}}), ""
+                    code_str = cmd[cmd.index("--code") + 1] if "--code" in cmd else ""
+                    if "pcb_Drc" in code_str:
+                        drc_calls["n"] += 1
+                        passed = drc_calls["n"] >= 2
+                        return 0, json.dumps({"ok": True, "value": {"passed": passed}}), ""
+                    return 0, json.dumps({"ok": True, "value": {"ready": True, "opened": True, "docReady": True}}), ""
                 if sub == "session":
-                    return 0, json.dumps({"closed": True}), ""
+                    return 0, json.dumps({"ok": True, "value": {"status": "closed"}}), ""
                 return 1, "", "unexpected"
 
             bridge = EasyEDACliBridge(cli_bin=str(fake_bin), runner=mock_cli_runner)

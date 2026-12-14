@@ -15,16 +15,19 @@
   --front examples\03_shaped_qr_card\assets\shield_front.png `
   --back examples\03_shaped_qr_card\assets\shield_back.png `
   --url "https://oshwhub.com/coppermuse" `
-  --out outputs\03_shaped_qr_card\MakerCrestQR.eprj3 `
+  --out outputs\03_shaped_qr_card\MakerCrestQR `
   --name MakerCrestQR
 
-# 检查生成的 .eprj3 工程结构
-.venv\Scripts\coppermuse.exe eprj3 inspect outputs\03_shaped_qr_card\MakerCrestQR.eprj3
+# 检查生成的 .eprj3 工程结构、官方格式校验与真机 DRC + 彩印 Gerber 导出
+.venv\Scripts\coppermuse.exe eprj3 inspect outputs\03_shaped_qr_card\MakerCrestQR
+.venv\Scripts\coppermuse.exe eprj3 validate outputs\03_shaped_qr_card\MakerCrestQR
+.venv\Scripts\coppermuse.exe eda-verify outputs\03_shaped_qr_card\MakerCrestQR --export-gerber outputs\03_shaped_qr_card\Gerber_MakerCrestQR.zip
 ```
 
 ## 预期产出物
 
-* `outputs/03_shaped_qr_card/MakerCrestQR.eprj3/`
-  * `pcb/PCB1.epcb2`（自动提取的异形 `BoardOutLine` 线段 + 正反面彩印图像 + 水平合并优化后的精确 24K 沉金二维码矩形 `POLY` 对）
+* `outputs/03_shaped_qr_card/MakerCrestQR/`
+  * `pcb/PCB1.epcb2`（自动提取的异形 `BOARD`/`LINE` 板框 + 正反面 `OBJ` 彩印图像 + 水平合并优化后的精确 24K 沉金二维码矩形 `FILL` 对，真机 DRC 0 违规）
   * `dfm_report.json`（`passed: true`，彩印与沉金 0% 重叠、模块宽 ≥ 0.62 mm、板边净空达标）
   * `assets/preview_top.png`、`assets/preview_bottom.png`、`assets/inspection_sheet_*.png`
+  * `../Gerber_MakerCrestQR.zip`（真机导出的嘉立创彩印 Gerber，含 `.FCTS`/`.FCBS`/`.FCBO` 及各铜皮/阻焊/异形板框层）
